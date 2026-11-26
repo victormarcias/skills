@@ -1,0 +1,246 @@
+"""Arrow-key table of AI news for the terminal (stdlib only).
+
+Reads a JSON list of items with date (YYYY-MM-DD), vendor, headline, summary,
+link and kind (feature, performance, pricing or other). One row per item,
+newest first; features are magenta, performance items cyan and pricing
+green. Opening a row shows its summary and its link.
+Up/down (or k/j) move, right or Enter opens and closes, left closes, o
+opens the link in the browser, q or Esc quits. An item is added to
+seen.json, next to the input file, when it is opened, and items already in
+seen.json are not shown.
+
+Usage: viewer.py FILE       shows the table in this terminal.
+       viewer.py --open FILE  shows it in a new iTerm tab (or Terminal
+                              window), since the keys need a real tty.
+"""
+import datetime
+import json
+import os
+import select
+import shlex
+import subprocess
+import sys
+import termios
+import textwrap
+import tty
+
+NEAR_WHITE = "\x1b[38;5;252m"
+WHITE = "\x1b[38;5;255m"
+GRAY = "\x1b[38;5;245m"
+COLORS = {
+    # kind: (normal, selected)
+    "feature": ("\x1b[38;5;170m", "\x1b[38;5;213m"),
+    "performance": ("\x1b[38;5;44m", "\x1b[38;5;51m"),
+    "pricing": ("\x1b[38;5;71m", "\x1b[38;5;83m"),
+}
+BOLD = "\x1b[1m"
+RESET = "\x1b[0m"
+ALT_ON, ALT_OFF = "\x1b[?1049h", "\x1b[?1049l"
+HIDE, SHOW = "\x1b[?25l", "\x1b[?25h"
+FOOTER = "↑↓ move · →/Enter open · ← close · o link · q quit"
+LEGEND = ((" · ", None), ("feature", "feature"), (" · ", None),
+          ("performance", "performance"), (" · ", None),
+          ("pricing", "pricing"))
+HEADS = ("Date", "Vendor", "Headline")
+DAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
+ARROWS = {b"[A": "up", b"[B": "down", b"[C": "right", b"[D": "left"}
+
+
+def read_key(fd):
+    b = os.read(fd, 1)
+    if b == b"\x1b":
+        if not select.select([fd], [], [], 0.05)[0]:
+            return "quit"
+        return ARROWS.get(os.read(fd, 2), "")
+    if b in (b"\r", b"\n", b" "):
+        return "toggle"
+    if b in (b"q", b"Q"):
+        return "quit"
+    return {b"k": "up", b"j": "down", b"o": "open"}.get(b, "")
+
+
+def day(text):
+    """'2026-11-23' as 'Lun 23/11'."""
+    try:
+        when = datetime.datetime.strptime(text, "%Y-%m-%d")
+    except ValueError:
+        return text
+    return "%s %s" % (DAYS[when.weekday()], when.strftime("%d/%m"))
+
+
+def hyperlink(link):
+    """Clickable text (OSC 8) that opens the link in the browser."""
+    return "\x1b]8;;%s\x1b\\%s\x1b]8;;\x1b\\" % (link, link) if link else ""
+
+
+def clip(text, width):
+    return text if len(text) <= width else text[:max(width - 1, 0)] + "…"
+
+
+def build(items, opened, width):
+    """Return the table header, the body lines and each item's line span."""
+    date_w = max(len(HEADS[0]), len("Lun 01/01"))
+    vendor_w = max([len(HEADS[1])] + [len(i["vendor"]) for i in items])
+    cell = max(width - 2 - date_w - 3 - vendor_w - 3, 20)
+    head = [
+        "  %s │ %s │ %s" % (HEADS[0].ljust(date_w),
+                            HEADS[1].ljust(vendor_w), HEADS[2]),
+        "  " + "─" * (date_w + 1) + "┼" + "─" * (vendor_w + 2) + "┼"
+        + "─" * max(width - date_w - vendor_w - 9, 1),
+    ]
+    lines, spans = [], []
+    for n, item in enumerate(items):
+        start = len(lines)
+        parts = textwrap.wrap(item["headline"], cell) or [""]
+        for i, part in enumerate(parts):
+            left = (day(item["date"]).ljust(date_w),
+                    item["vendor"].ljust(vendor_w)) if i == 0 else (
+                        " " * date_w, " " * vendor_w)
+            kind = "row" if i == 0 else "cont"
+            lines.append((kind, n, "%s │ %s │ %s" % (left + (part,))))
+        if n in opened:
+            lines.append(("body", n, ""))
+            for para in item["summary"].split("\n"):
+                for part in textwrap.wrap(para, max(width - 8, 20)) or [""]:
+                    lines.append(("text", n, "    " + part))
+            lines.append(("body", n, ""))
+            lines.append(("meta", n, "    " + hyperlink(item["link"])))
+            lines.append(("body", n, ""))
+        spans.append((start, len(lines)))
+    return head, lines, spans
+
+
+def style(line, selected, items):
+    kind, n, text = line
+    if kind in ("row", "cont"):
+        mark = "> " if kind == "row" and n == selected else "  "
+        normal, bright = COLORS.get(items[n].get("kind"),
+                                    (NEAR_WHITE, WHITE))
+        base = BOLD + bright if n == selected else normal
+        return base + mark + text + RESET
+    if kind == "meta":
+        return GRAY + text + RESET
+    return NEAR_WHITE + text + RESET
+
+
+def footer(width):
+    """The key help in gray, then the color legend if it fits."""
+    text = GRAY + clip(FOOTER, width)
+    used = len(FOOTER)
+    for part, kind in LEGEND:
+        if used + len(part) > width:
+            break
+        color = COLORS[kind][1] if kind else GRAY
+        text += color + part
+        used += len(part)
+    return text + RESET
+
+
+def run(items, seen_path):
+    if not items:
+        print("No new AI news in the period.")
+        return
+    fd = os.open("/dev/tty", os.O_RDWR)
+    saved = termios.tcgetattr(fd)
+    opened, sel, off = set(), 0, 0
+    try:
+        tty.setcbreak(fd)
+        os.write(fd, (ALT_ON + HIDE).encode())
+        while True:
+            width, height = os.get_terminal_size(fd)
+            head, lines, spans = build(items, opened, width)
+            room = max(height - len(head) - 1, 1)
+            start, end = spans[sel]
+            if start < off:
+                off = start
+            if end > off + room:
+                off = max(start, end - room)
+            top = [GRAY + clip(h, width) + RESET for h in head]
+            shown = [style(l, sel, items) for l in lines[off:off + room]]
+            frame = "\x1b[H\x1b[2J" + "\r\n".join(top + shown)
+            frame += "\x1b[%d;1H%s" % (height, footer(width))
+            os.write(fd, frame.encode())
+            key = read_key(fd)
+            if key == "quit":
+                break
+            if key == "up":
+                sel = max(sel - 1, 0)
+            elif key == "down":
+                sel = min(sel + 1, len(items) - 1)
+            elif key == "open" and items[sel].get("link"):
+                subprocess.run(["open", items[sel]["link"]],
+                               stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL)
+            elif key == "toggle":
+                opened ^= {sel}
+            elif key == "right":
+                opened.add(sel)
+            elif key == "left":
+                opened.discard(sel)
+            if key in ("toggle", "right") and sel in opened:
+                remember(items[sel], seen_path)
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, saved)
+        os.write(fd, (SHOW + ALT_OFF).encode())
+        os.close(fd)
+
+
+def open_window(path):
+    """Run this viewer in a new terminal tab (the keys need a real tty)."""
+    args = [sys.executable, os.path.abspath(__file__), os.path.abspath(path)]
+    cmd = " ".join(shlex.quote(x) for x in args)
+    cmd = cmd.replace("\\", "\\\\").replace('"', '\\"')
+    iterm = os.path.isdir("/Applications/iTerm.app")
+    script = ('tell application "iTerm"\nactivate\n'
+              'if (count of windows) = 0 then\n'
+              'create window with default profile command "%s"\n'
+              'else\n'
+              'tell current window to create tab with default profile'
+              ' command "%s"\n'
+              'end if\nend tell' if iterm else
+              'tell application "Terminal"\nactivate\n'
+              'do script "%s"\nend tell')
+    script = script % ((cmd,) * script.count("%s"))
+    subprocess.run(["osascript", "-e", script], check=True)
+
+
+def main():
+    args = sys.argv[1:]
+    if args[:1] == ["--open"] and len(args) == 2:
+        open_window(args[1])
+        return
+    if len(args) != 1:
+        sys.exit(__doc__)
+    with open(args[0]) as f:
+        items = json.load(f)
+    seen_path = os.path.join(os.path.dirname(args[0]), "seen.json")
+    keys = {key(s) for s in load_seen(seen_path)}
+    items = [i for i in items if key(i) not in keys]
+    items.sort(key=lambda i: i["date"], reverse=True)
+    run(items, seen_path)
+
+
+def key(item):
+    return (item["date"], item["vendor"], item["headline"])
+
+
+def load_seen(path):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return []
+
+
+def remember(item, path):
+    """Add an opened item to the seen list, once."""
+    seen = load_seen(path)
+    if key(item) in {key(s) for s in seen}:
+        return
+    seen.append({k: item[k] for k in ("date", "vendor", "headline", "link")})
+    with open(path, "w") as f:
+        json.dump(seen, f, ensure_ascii=False, indent=1)
+
+
+if __name__ == "__main__":
+    main()
