@@ -8,7 +8,8 @@ line, and stops if a file marked as personal in the repo's `AGENTS.md` (or
 `CLAUDE.md`) shows up. Besides a plain commit it can do whatever git operation
 you ask for in the request, such as `/commit amend`.
 
-It runs only when you invoke it, so you read the diff first, and it never pushes
-without your explicit permission (`/commit and push`). It only touches the local
-git repository, plus the remote when you ask it to push. Instructions:
-[SKILL.md](SKILL.md).
+It runs only when you invoke it, so you read the diff first. With the `push`
+parameter (`/commit push`) it shows the commit messages and asks before pushing
+the current branch, never forced; without it, it never pushes. It only touches
+the local git repository, plus the remote after you confirm the push.
+Instructions: [SKILL.md](SKILL.md).
