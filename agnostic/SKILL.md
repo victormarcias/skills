@@ -17,6 +17,8 @@ neutral: the user prefers it even where a skill only works with one agent.
   skills linked into `~/.claude/skills/` (resolve the links to their repos).
 - With an argument: only the repos or paths it names (`/agnostic skills`,
   `/agnostic portfolio/scripts`).
+- Every skill folder in scope counts as a whole: its `SKILL.md` and its
+  `README.md` alike. A skill without a `README.md` is reported as such.
 - Skip forks (`gh repo view --json isFork` or an `upstream` remote): they keep
   the upstream's text.
 - Skip gitignored files, `.git/`, dependency and build folders
@@ -92,6 +94,8 @@ only work with one agent:
 
 Rewrite the sentence so it reads naturally, not just a word swap. Keep the
 file's language and mirror every change in a bilingual twin (`<name>.es.md`).
+A change to a skill's `SKILL.md` is checked against its `README.md`, so the
+README never names what the `SKILL.md` no longer does.
 If a renamed field or heading also lives in a gitignored local file (a real
 profile next to its tracked example, a test that checks it), update that copy
 too so they still match.
