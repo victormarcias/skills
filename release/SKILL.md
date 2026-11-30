@@ -88,8 +88,8 @@ both files in this format on first use.
 8. **Push `develop` and open the PR.** Invoking `/release` is the permission to
    push `develop` for this. Write the description to a temp file and run
    `gh pr create --base main --head develop --title "🤖 Release <tag>"
-   --body-file <file>`. The description has no "Generated with Claude Code"
-   line and contains:
+   --body-file <file>`. The description has no agent attribution
+   ("Generated with…") line and contains:
    - `## Highlights`: a short summary, not a copy of the changelog section:
      one bullet per notable change, bold lead-in label like the changelog,
      each starting with a fitting emoji (✨ added, 🔧 changed, 🗑️ removed,

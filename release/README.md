@@ -8,8 +8,8 @@ PR, so it takes two runs. The first, from a clean `develop`:
    version, working out the semver bump from which categories have content;
 2. commits that on `develop`, pushes `develop`, and opens a "Release <tag>" PR
    into `main` whose description has a short emoji-bulleted "Highlights"
-   summary, the changelog and compare links, and no "Generated with Claude
-   Code" line.
+   summary, the changelog and compare links, and no agent attribution
+   line.
 
 You merge the PR with "Create a merge commit" (never squash or rebase, so
 `develop` stays inside `main`) and run `/release` again: this time it tags

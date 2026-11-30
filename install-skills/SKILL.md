@@ -7,7 +7,7 @@ model: haiku
 # Install skills
 
 Links every skill from the current directory into `~/.claude/skills/`, the
-personal skills directory Claude Code loads in every project. Each entry is a
+personal skills directory the agent loads in every project. Each entry is a
 symlink to the skill's folder in the repo, so a change to the repo is live
 without installing again.
 

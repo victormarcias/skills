@@ -1,6 +1,6 @@
 ---
 name: install-terminal-statusline
-description: Install the Claude Code status line that shows project, git status, model, a context bar with a red marker at 100K tokens, and tokens used in the terminal. Writes ~/.claude/statusline.sh and registers it in ~/.claude/settings.json. Use when the user asks to install, restore or fix the terminal status line, or sees no tokens in the terminal.
+description: Install the agent status line that shows project, git status, model, a context bar with a red marker at 100K tokens, and tokens used in the terminal. Writes ~/.claude/statusline.sh and registers it in ~/.claude/settings.json. Use when the user asks to install, restore or fix the terminal status line, or sees no tokens in the terminal.
 model: haiku
 ---
 
@@ -23,7 +23,7 @@ script is in this file: nothing is copied from anywhere else.
    `"context_window_size":200000}}`
    It must print
    `demo · M · ░░░░░░░░░░▼░░░░░░░░░░ ↓1.5k ↑20`, with demo in white, ↓1.5k in
-   cyan, ↑20 in Claude orange and the ▼ in red (no git segment, since the
+   cyan, ↑20 in orange and the ▼ in red (no git segment, since the
    sample folder is not a repo). If `jq` is missing, say so and stop.
 4. **Report** in one line whether the script and the setting were created,
    updated or already in place. The status line shows up in the next session.
@@ -40,12 +40,12 @@ turns red.
 output generated in the whole session, summed from the transcript.
 
 After the tokens, a green `$` amount is the estimated cost of the session, as
-`/usage` reports it. It is hidden when Claude Code sends no cost.
+`/usage` reports it. It is hidden when the agent sends no cost.
 
 ```bash
 #!/usr/bin/env bash
-# Claude Code status line: project, git status, model, context bar, tokens.
-# Claude Code sends the session data as JSON on stdin.
+# Agent status line: project, git status, model, context bar, tokens.
+# The agent sends the session data as JSON on stdin.
 input=$(cat)
 
 project=$(echo "$input" |
@@ -88,7 +88,7 @@ white=$'\033[97m'
 green=$'\033[32m'
 yellow=$'\033[33m'
 cyan=$'\033[36m'
-orange=$'\033[38;2;217;119;87m'  # Claude orange
+orange=$'\033[38;2;217;119;87m'  # orange
 reset=$'\033[0m'
 
 # 1234 -> 1.2k, 1234567 -> 1.2M
@@ -116,7 +116,7 @@ for (( i = 0; i < width; i++ )); do
 done
 
 # ↑ is the output of every call in the session, summed from the transcript
-# (Claude Code only sends the last call's). Without a transcript it keeps that.
+# (the agent only sends the last call's). Without a transcript it keeps that.
 transcript=$(echo "$input" | jq -r '.transcript_path // ""')
 if [ -f "$transcript" ]; then
   total_out=$(jq -nR '
@@ -127,7 +127,7 @@ if [ -f "$transcript" ]; then
   [ "${total_out:-0}" -gt 0 ] 2>/dev/null && tokens_out=$total_out
 fi
 
-# Estimated session cost in USD, hidden when Claude Code sends none.
+# Estimated session cost in USD, hidden when the agent sends none.
 cost=$(echo "$input" | jq -r '.cost.total_cost_usd // empty')
 cost_seg=""
 if [ -n "$cost" ]; then
