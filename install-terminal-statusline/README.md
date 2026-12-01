@@ -6,5 +6,5 @@ shows the project, the git status (branch and file counts), the model, a
 context bar with a red arrow at 100K tokens and the tokens used. It asks before
 overwriting a different script and keeps the rest of the settings untouched.
 
-The script lives inside [SKILL.md](SKILL.md), so the skill needs nothing else.
-Run it again after changing the script there.
+The script lives inside [SKILL.md](SKILL.md). Run it again after changing
+the script there.

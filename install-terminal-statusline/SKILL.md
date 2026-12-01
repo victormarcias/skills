@@ -24,8 +24,8 @@ script is in this file: nothing is copied from anywhere else.
    `"context_window":{"total_input_tokens":1500,"total_output_tokens":20,`
    `"context_window_size":200000}}`
    It must print
-   `demo · M · ░░░░░░░░░░▼░░░░░░░░░░ ↓1.5k ↑20`, with demo in white, ↓1.5k in
-   cyan, ↑20 in orange and the ▼ in red (no git segment, since the
+   `demo · M · ░░░░░░░░░░▼░░░░░░░░░░ ↑1.5k ↓20`, with demo in white, ↑1.5k in
+   cyan, ↓20 in orange and the ▼ in red (no git segment, since the
    sample folder is not a repo). If `jq` is missing, say so and stop.
 4. **Report** in one line whether the script and the setting were created,
    updated or already in place. The status line shows up in the next session.
@@ -38,7 +38,7 @@ The bar spans the whole context window. The red ▼ marks 100K tokens, where
 the quality of the answers starts to drop, and the part of the bar past it
 turns red.
 
-`↓` is the input of the current call, the context the bar measures. `↑` is the
+`↑` is the input of the current call, the context the bar measures. `↓` is the
 output generated in the whole session, summed from the transcript.
 
 After the tokens, a green `$` amount is the estimated cost of the session, as
@@ -117,7 +117,7 @@ for (( i = 0; i < width; i++ )); do
   fi
 done
 
-# ↑ is the output of every call in the session, summed from the transcript
+# ↓ is the output of every call in the session, summed from the transcript
 # (the agent only sends the last call's). Without a transcript it keeps that.
 transcript=$(echo "$input" | jq -r '.transcript_path // ""')
 if [ -f "$transcript" ]; then
@@ -138,6 +138,6 @@ if [ -n "$cost" ]; then
 fi
 
 echo "${white}${project}${reset}$git_seg · $model · $bar" \
-  "${cyan}↓$(fmt "$tokens_in")${reset}" \
-  "${orange}↑$(fmt "$tokens_out")${reset}$cost_seg"
+  "${cyan}↑$(fmt "$tokens_in")${reset}" \
+  "${orange}↓$(fmt "$tokens_out")${reset}$cost_seg"
 ```
