@@ -49,7 +49,7 @@ task go together, and a file that holds two tasks is split with `git add -p`.
    more. If a hook fails, show its output and stop.
 6. **Push only with the `push` parameter** (`/commit push`, or "push" anywhere
    in that same request). With it, after every commit is made, show the report
-   (step 7) and ask whether to push, so the user reviews the messages first. Ask
+   (step 8) and ask whether to push, so the user reviews the messages first. Ask
    it as a multiple-choice question with two options, push and don't push, so
    the user picks one instead of typing. Only on push, run `git push` on the
    current branch, never with `--force` and never with tags or other branches;
@@ -57,7 +57,11 @@ task go together, and a file that holds two tasks is split with `git add -p`.
    rejected, show the output and stop. Without the parameter, never push and
    never ask about pushing, not even after a commit and not even if asked to
    "finish" the work.
-7. **Report** in this shape, in the chat's language, and nothing else: one line
+7. **All repos only with the `all` parameter** (`/commit all`): run steps
+   1 to 6 in every git repo under `~/Documents/GitHub` with changes in its
+   working tree, one repo at a time, skipping clean repos. With `push` too,
+   each repo asks whether to push before moving on to the next.
+8. **Report** in this shape, in the chat's language, and nothing else: one line
    saying it was committed on `<branch>` of `<repo>`, then one bullet per commit
    with its **Hash** (short) and **Message**, and a last bullet, **Push** (yes,
    with the `old..new` range, or no). If related changes were left uncommitted

@@ -8,8 +8,9 @@ line, and stops if a file marked as personal in the repo's `AGENTS.md` (or
 `CLAUDE.md`) shows up. Besides a plain commit it can do whatever git operation
 you ask for in the request, such as `/commit amend`.
 
-It runs only when you invoke it, so you read the diff first. With the `push`
-parameter (`/commit push`) it shows the commit messages and asks before pushing
-the current branch, never forced; without it, it never pushes. It only touches
-the local git repository, plus the remote after you confirm the push.
-Instructions: [SKILL.md](SKILL.md).
+It runs only when you invoke it. With the `push` parameter (`/commit push`)
+it shows the commit messages and asks before pushing the current branch,
+never forced; without it, it never pushes. It only touches the local git
+repository, plus the remote after you confirm the push. With `all`
+(`/commit all`) it does the same in every repo under `~/Documents/GitHub`
+with changes. Instructions: [SKILL.md](SKILL.md).
