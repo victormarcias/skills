@@ -2,6 +2,8 @@
 name: commit
 description: "Commit the current changes the way the user wants: on the branch already checked out, with the default git author, one very short message and no agent co-author or attribution line. Runs only when the user invokes /commit: never commit on your own initiative, because the user reads the diff first."
 model: sonnet
+metadata:
+  author: Victor Marcias
 ---
 
 # Commit

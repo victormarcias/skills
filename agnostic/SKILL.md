@@ -2,6 +2,8 @@
 name: agnostic
 description: Find and remove agent, model and vendor names (Claude, Codex, Gemini, ChatGPT, Copilot, Cursor, DeepSeek, Anthropic, OpenAI…) and other needless proper names from skills, code and docs across every repo under ~/Documents/GitHub, so they read as agent-agnostic. Use when the user runs /agnostic or asks to make repos, skills or docs agnostic or free of agent names.
 model: opus
+metadata:
+  author: Victor Marcias
 ---
 
 # Agnostic

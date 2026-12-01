@@ -2,6 +2,8 @@
 name: ai-news
 description: Gather the last 14 days of important AI updates from DeepSeek, Gemini, OpenAI and Anthropic, using only their official docs, changelogs and release notes, and open them in an arrow-key viewer with a headline per row and a short summary, colored by kind; opened items are hidden next time until /ai-news clear. Use when the user runs /ai-news or asks what is new in AI or LLMs.
 model: sonnet
+metadata:
+  author: Victor Marcias
 ---
 
 # AI news

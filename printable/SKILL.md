@@ -2,6 +2,8 @@
 name: printable
 description: "Turn a file (slideshow, doc, PDF) into a plain printable PDF for a black and white laser printer: headers, bullets, tables, regular fonts, no backgrounds. Never sends anything to the printer. Use when the user runs /printable or /printable custom."
 model: sonnet
+metadata:
+  author: Victor Marcias
 ---
 
 # Printable

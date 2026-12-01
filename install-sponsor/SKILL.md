@@ -2,6 +2,8 @@
 name: install-sponsor
 description: Add the GitHub sponsor button (.github/FUNDING.yml with GitHub Sponsors and Cafecito) to the repo in the current directory. Use when the user runs /install-sponsor or asks to add the sponsor or funding button to a repo.
 model: haiku
+metadata:
+  author: Victor Marcias
 ---
 
 # Install sponsor

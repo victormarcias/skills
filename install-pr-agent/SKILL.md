@@ -2,6 +2,8 @@
 name: install-pr-agent
 description: Add the PR Agent GitHub workflow (Qodo PR-Agent reviewing every pull request) to the repo in the current directory, and check that its DEEPSEEK_API_KEY secret is set. Use when the user runs /install-pr-agent or asks to add the PR agent or automatic PR reviews to a repo.
 model: haiku
+metadata:
+  author: Victor Marcias
 ---
 
 # Install PR agent
