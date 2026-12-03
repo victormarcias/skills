@@ -15,6 +15,7 @@ Victor's own agent skills.
 | [install-skills](install-skills/) | `/install-skills`: symlinks every skill of the folder you are in into `~/.claude/skills/` so they load in any project. |
 | [install-sponsor](install-sponsor/) | `/install-sponsor`: adds `.github/FUNDING.yml` to the current repo, so GitHub shows the Sponsor button with GitHub Sponsors and Cafecito. |
 | [install-terminal-statusline](install-terminal-statusline/) | `/install-terminal-statusline`: writes the status line script and registers it in `~/.claude/settings.json`, so the terminal shows project, model and tokens. |
+| [install-test-guardrails](install-test-guardrails/) | `/install-test-guardrails`: guards the current repo against weak tests with a local pre-commit hook, mutation testing and an on-demand second opinion, asking about each incompatibility. |
 | [printable](printable/) | `/printable`: turns a file (slideshow, doc, PDF) into an ink-saving PDF for a black and white laser printer, without sending anything to the printer. |
 | [project-diagram](project-diagram/) | `/project-diagram`: draws a holistic architecture diagram of the current repo, colored by module type, with arrows from input to output. |
 | [readable](readable/) | `/readable`: finds changed lines over 80 columns, or cut short, in the current repo, or in all with `all`, and re-wraps them. |
