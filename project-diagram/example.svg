@@ -1,6 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200"
     height="720" viewBox="0 0 1200 720"
     font-family="system-ui, Helvetica, sans-serif">
+  <style>
+    @media (prefers-color-scheme: dark) {
+      [fill="#f6f7f9"] { fill: #12151b; }
+      [fill="#eef1f6"] { fill: #171b22; }
+      [fill="#1c2230"] { fill: #e6e9ef; }
+      [fill="#5d6677"] { fill: #9aa3b4; }
+      [stroke="#5d6677"] { stroke: #9aa3b4; }
+      [fill="#8a93a5"] { fill: #6d7688; }
+      [stroke="#8a93a5"] { stroke: #6d7688; }
+      [stroke="#0f7c86"] { stroke: #5fd0d9; }
+      [fill="#e0f3f4"] { fill: #12292c; }
+      [stroke="#3f7d1c"] { stroke: #9fd66f; }
+      [fill="#e8f4dd"] { fill: #1c2b12; }
+      [stroke="#4f46c8"] { stroke: #a5a0ff; }
+      [fill="#ebeafd"] { fill: #1f1d3a; }
+      [stroke="#a3640a"] { stroke: #f0b35a; }
+      [fill="#fbf0dc"] { fill: #2e2412; }
+      [stroke="#b0306a"] { stroke: #ff8fc0; }
+      [fill="#fbe6ef"] { fill: #33182a; }
+      [stroke="#5f6773"] { stroke: #aab1bd; }
+      [fill="#eceef1"] { fill: #23272f; }
+    }
+  </style>
   <rect width="1200" height="720" rx="12" fill="#f6f7f9"/>
   <defs>
     <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5"
