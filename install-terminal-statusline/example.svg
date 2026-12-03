@@ -1,0 +1,176 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900"
+    height="100" viewBox="0 0 900 100"
+    font-family="ui-monospace, Menlo, Consolas, monospace"
+    font-size="14">
+  <rect width="900" height="100" rx="10" fill="#1e1e1e"/>
+  <text x="20" y="38" fill="#ffffff"
+      textLength="67"
+      >demo-app</text>
+  <text x="87" y="38" fill="#d0d0d0"
+      textLength="25"
+      >&#160;·&#160;</text>
+  <text x="112" y="38" fill="#5fd75f"
+      textLength="34"
+      >main</text>
+  <text x="146" y="38" fill="#d0d0d0"
+      textLength="8"
+      >&#160;</text>
+  <text x="154" y="38" fill="#5fd75f"
+      textLength="17"
+      >+2</text>
+  <text x="171" y="38" fill="#d0d0d0"
+      textLength="8"
+      >&#160;</text>
+  <text x="180" y="38" fill="#e5c07b"
+      textLength="17"
+      >~1</text>
+  <text x="196" y="38" fill="#d0d0d0"
+      textLength="92"
+      >&#160;·&#160;Model&#160;·&#160;</text>
+  <rect x="289" y="26" width="8.4" height="15"
+      fill="#d0d0d0"/>
+  <rect x="297" y="26" width="8.4" height="15"
+      fill="#d0d0d0"/>
+  <rect x="306" y="26" width="8.4" height="15"
+      fill="#d0d0d0"/>
+  <rect x="314" y="26" width="8.4" height="15"
+      fill="#d0d0d0"/>
+  <rect x="322" y="26" width="8.4" height="15"
+      fill="#d0d0d0"/>
+  <rect x="331" y="26" width="8.4" height="15"
+      fill="#d0d0d0"/>
+  <rect x="339" y="26" width="8.4" height="15"
+      fill="#3f3f3f"/>
+  <rect x="348" y="26" width="8.4" height="15"
+      fill="#3f3f3f"/>
+  <rect x="356" y="26" width="8.4" height="15"
+      fill="#3f3f3f"/>
+  <rect x="364" y="26" width="8.4" height="15"
+      fill="#3f3f3f"/>
+  <text x="373" y="38" fill="#ff5f5f"
+      textLength="8"
+      >▼</text>
+  <rect x="381" y="26" width="8.4" height="15"
+      fill="#3f3f3f"/>
+  <rect x="390" y="26" width="8.4" height="15"
+      fill="#3f3f3f"/>
+  <rect x="398" y="26" width="8.4" height="15"
+      fill="#3f3f3f"/>
+  <rect x="406" y="26" width="8.4" height="15"
+      fill="#3f3f3f"/>
+  <rect x="415" y="26" width="8.4" height="15"
+      fill="#3f3f3f"/>
+  <rect x="423" y="26" width="8.4" height="15"
+      fill="#3f3f3f"/>
+  <rect x="432" y="26" width="8.4" height="15"
+      fill="#3f3f3f"/>
+  <rect x="440" y="26" width="8.4" height="15"
+      fill="#3f3f3f"/>
+  <rect x="448" y="26" width="8.4" height="15"
+      fill="#3f3f3f"/>
+  <rect x="457" y="26" width="8.4" height="15"
+      fill="#3f3f3f"/>
+  <text x="465" y="38" fill="#d0d0d0"
+      textLength="8"
+      >&#160;</text>
+  <text x="474" y="38" fill="#00d7d7"
+      textLength="50"
+      >↑68.0k</text>
+  <text x="524" y="38" fill="#d0d0d0"
+      textLength="8"
+      >&#160;</text>
+  <text x="532" y="38" fill="#d97757"
+      textLength="42"
+      >↓4.2k</text>
+  <text x="574" y="38" fill="#d0d0d0"
+      textLength="25"
+      >&#160;·&#160;</text>
+  <text x="600" y="38" fill="#5faf5f"
+      textLength="42"
+      >$0.84</text>
+  <text x="20" y="76" fill="#ffffff"
+      textLength="67"
+      >demo-app</text>
+  <text x="87" y="76" fill="#d0d0d0"
+      textLength="25"
+      >&#160;·&#160;</text>
+  <text x="112" y="76" fill="#5fd75f"
+      textLength="34"
+      >main</text>
+  <text x="146" y="76" fill="#d0d0d0"
+      textLength="8"
+      >&#160;</text>
+  <text x="154" y="76" fill="#5fd75f"
+      textLength="17"
+      >+2</text>
+  <text x="171" y="76" fill="#d0d0d0"
+      textLength="8"
+      >&#160;</text>
+  <text x="180" y="76" fill="#e5c07b"
+      textLength="17"
+      >~1</text>
+  <text x="196" y="76" fill="#d0d0d0"
+      textLength="92"
+      >&#160;·&#160;Model&#160;·&#160;</text>
+  <rect x="289" y="64" width="8.4" height="15"
+      fill="#d0d0d0"/>
+  <rect x="297" y="64" width="8.4" height="15"
+      fill="#d0d0d0"/>
+  <rect x="306" y="64" width="8.4" height="15"
+      fill="#d0d0d0"/>
+  <rect x="314" y="64" width="8.4" height="15"
+      fill="#d0d0d0"/>
+  <rect x="322" y="64" width="8.4" height="15"
+      fill="#d0d0d0"/>
+  <rect x="331" y="64" width="8.4" height="15"
+      fill="#d0d0d0"/>
+  <rect x="339" y="64" width="8.4" height="15"
+      fill="#d0d0d0"/>
+  <rect x="348" y="64" width="8.4" height="15"
+      fill="#d0d0d0"/>
+  <rect x="356" y="64" width="8.4" height="15"
+      fill="#d0d0d0"/>
+  <rect x="364" y="64" width="8.4" height="15"
+      fill="#d0d0d0"/>
+  <text x="373" y="76" fill="#ff5f5f"
+      textLength="8"
+      >▼</text>
+  <rect x="381" y="64" width="8.4" height="15"
+      fill="#ff5f5f"/>
+  <rect x="390" y="64" width="8.4" height="15"
+      fill="#ff5f5f"/>
+  <rect x="398" y="64" width="8.4" height="15"
+      fill="#ff5f5f"/>
+  <rect x="406" y="64" width="8.4" height="15"
+      fill="#ff5f5f"/>
+  <rect x="415" y="64" width="8.4" height="15"
+      fill="#3f3f3f"/>
+  <rect x="423" y="64" width="8.4" height="15"
+      fill="#3f3f3f"/>
+  <rect x="432" y="64" width="8.4" height="15"
+      fill="#3f3f3f"/>
+  <rect x="440" y="64" width="8.4" height="15"
+      fill="#3f3f3f"/>
+  <rect x="448" y="64" width="8.4" height="15"
+      fill="#3f3f3f"/>
+  <rect x="457" y="64" width="8.4" height="15"
+      fill="#3f3f3f"/>
+  <text x="465" y="76" fill="#d0d0d0"
+      textLength="8"
+      >&#160;</text>
+  <text x="474" y="76" fill="#00d7d7"
+      textLength="59"
+      >↑142.0k</text>
+  <text x="532" y="76" fill="#d0d0d0"
+      textLength="8"
+      >&#160;</text>
+  <text x="541" y="76" fill="#d97757"
+      textLength="50"
+      >↓19.7k</text>
+  <text x="591" y="76" fill="#d0d0d0"
+      textLength="25"
+      >&#160;·&#160;</text>
+  <text x="616" y="76" fill="#5faf5f"
+      textLength="42"
+      >$3.10</text>
+</svg>

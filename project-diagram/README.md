@@ -1,5 +1,7 @@
 # project-diagram
 
+![Example architecture diagram, from inputs through modules to output](example.svg)
+
 `/project-diagram` reads the code of the current repo and draws a
 holistic architecture diagram: one box per role, colored by type (inputs,
 client, logic, data, outputs), dashed borders for third-party services and

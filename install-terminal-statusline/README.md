@@ -1,5 +1,7 @@
 # install-terminal-statusline
 
+![The status line below and past the 100K marker](example.svg)
+
 `/install-terminal-statusline` writes `~/.claude/statusline.sh` and registers it
 as the `statusLine` in `~/.claude/settings.json`, so every terminal session
 shows the project, the git status (branch and file counts), the model, a

@@ -1,5 +1,7 @@
 # ai-news
 
+![The news viewer with one item open](example.svg)
+
 Gathers the last 14 days of important AI updates from DeepSeek, Google
 (Gemini), OpenAI and Anthropic: new models, API features, product features,
 deprecations and price changes. It reads only their official docs,

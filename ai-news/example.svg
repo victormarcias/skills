@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900"
+    height="340" viewBox="0 0 900 340"
+    font-family="ui-monospace, Menlo, Consolas, monospace"
+    font-size="14">
+  <rect width="900" height="340" rx="10" fill="#1e1e1e"/>
+  <text x="20" y="32" fill="#8a8a8a"
+      textLength="277"
+      >&#160;&#160;Date&#160;&#160;&#160;&#160;&#160;&#160;│&#160;Vendor&#160;&#160;&#160;│&#160;Headline</text>
+  <text x="20" y="52" fill="#8a8a8a"
+      textLength="722"
+      >&#160;&#160;──────────┼──────────┼──────────────────────────────────────────────────────────────</text>
+  <text x="20" y="76" fill="#ff87ff"
+      textLength="420"
+      font-weight="bold"
+      >&gt;&#160;Lun&#160;30/11&#160;│&#160;Vendor&#160;A&#160;│&#160;New&#160;frontier&#160;model&#160;family</text>
+  <text x="20" y="120" fill="#d0d0d0"
+      textLength="504"
+      >&#160;&#160;&#160;&#160;A&#160;new&#160;model&#160;family&#160;is&#160;available&#160;in&#160;the&#160;API&#160;and&#160;the&#160;apps.</text>
+  <text x="20" y="142" fill="#d0d0d0"
+      textLength="420"
+      >&#160;&#160;&#160;&#160;It&#160;handles&#160;longer&#160;tasks&#160;than&#160;the&#160;previous&#160;one.</text>
+  <text x="20" y="180" fill="#8a8a8a"
+      textLength="311"
+      >&#160;&#160;&#160;&#160;https://example.com/release-notes</text>
+  <text x="20" y="224" fill="#00d7d7"
+      textLength="470"
+      >&#160;&#160;Vie&#160;27/11&#160;│&#160;Vendor&#160;B&#160;│&#160;Context&#160;window&#160;grows&#160;five&#160;times</text>
+  <text x="20" y="246" fill="#5faf5f"
+      textLength="445"
+      >&#160;&#160;Mié&#160;25/11&#160;│&#160;Vendor&#160;C&#160;│&#160;Lower&#160;price&#160;for&#160;cached&#160;input</text>
+  <text x="20" y="268" fill="#d0d0d0"
+      textLength="496"
+      >&#160;&#160;Mar&#160;24/11&#160;│&#160;Vendor&#160;A&#160;│&#160;Older&#160;model&#160;gets&#160;a&#160;retirement&#160;date</text>
+  <text x="20" y="318" fill="#8a8a8a"
+      textLength="445"
+      >↑↓&#160;move&#160;·&#160;→/Enter&#160;open&#160;·&#160;←&#160;close&#160;·&#160;o&#160;link&#160;·&#160;q&#160;quit&#160;·&#160;</text>
+  <text x="465" y="318" fill="#ff87ff"
+      textLength="59"
+      >feature</text>
+  <text x="524" y="318" fill="#8a8a8a"
+      textLength="25"
+      >&#160;·&#160;</text>
+  <text x="549" y="318" fill="#00d7d7"
+      textLength="92"
+      >performance</text>
+  <text x="642" y="318" fill="#8a8a8a"
+      textLength="25"
+      >&#160;·&#160;</text>
+  <text x="667" y="318" fill="#5faf5f"
+      textLength="59"
+      >pricing</text>
+</svg>
