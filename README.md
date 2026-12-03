@@ -9,7 +9,7 @@ Victor's own agent skills.
 | [agnostic](agnostic/) | `/agnostic`: finds agent, model and vendor names in skills, code and docs across all repos and replaces them with neutral wording, after you approve. |
 | [ai-news](ai-news/) | `/ai-news`: shows the last 14 days of AI updates from DeepSeek, Gemini, OpenAI and Anthropic, read only from their official docs, in an arrow-key viewer; opened items stay hidden until `clear`. |
 | [brand-name-check](brand-name-check/) | `/brand-name-check`: scores proposed brand names against their purpose: brand fit, recall, audience, eyeballing, domains and SEO, with variants and a clear winner. |
-| [commit](commit/) | `/commit`: commits the current changes on the checked-out branch with one short message and no co-author line; with `push`, asks before pushing, and with `all`, runs on every repo. |
+| [commit](commit/) | `/commit`: commits the current changes on the checked-out branch with one short message and no co-author line; with `push`, also pushes, and with `all`, runs on every repo. |
 | [groom](groom/) | `/groom`: walks through the open questions one at a time as multiple-choice questions, with tables or charts when they help, and applies each answer. |
 | [install-pr-agent](install-pr-agent/) | `/install-pr-agent`: adds the PR Agent workflow to the current repo, so every pull request gets a review from PR-Agent. |
 | [install-skills](install-skills/) | `/install-skills`: symlinks every skill of the folder you are in into `~/.claude/skills/` so they load in any project. |

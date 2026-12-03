@@ -9,8 +9,8 @@ line, and stops if a file marked as personal in the repo's `AGENTS.md` (or
 you ask for in the request, such as `/commit amend`.
 
 It runs only when you invoke it. With the `push` parameter (`/commit push`)
-it shows the commit messages and asks before pushing the current branch,
-never forced; without it, it never pushes. It only touches the local git
-repository, plus the remote after you confirm the push. With `all`
-(`/commit all`) it does the same in every repo under `~/Documents/GitHub`
-with changes. Instructions: [SKILL.md](SKILL.md).
+it pushes the current branch after committing, without asking and never
+forced; without it, it never pushes. It only touches the local git
+repository, plus the remote when you pass `push`. With `all` (`/commit all`)
+it does the same in every repo under `~/Documents/GitHub` with changes.
+Instructions: [SKILL.md](SKILL.md).
