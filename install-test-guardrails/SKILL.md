@@ -19,9 +19,10 @@ lowers one on its own.
 
 Run from the repo's root. Leave everything uncommitted.
 
-Tests, fixtures, the hook and any script this install writes go in `tests/`.
-Only files a tool requires elsewhere stay out: workflows, package and tool
-config, and `AGENTS.md`.
+Tests, fixtures, the hook, test tool config and any script this install
+writes go in `tests/`. Only files a tool requires elsewhere stay out:
+workflows, package manifests, config shared with application code, and
+`AGENTS.md`.
 
 ## 1. Inventory
 
@@ -41,8 +42,8 @@ what was found, what each option costs, and the recommended one first.
 Include a healthier alternative whenever one exists, even if nobody asked.
 Typical ones:
 
-- tests, fixtures, hooks or test scripts outside `tests/`: move them and fix
-  their imports, or leave them where they are
+- tests, fixtures, hooks, test scripts or test tool config outside `tests/`:
+  move them and fix their references, or leave them where they are
 - another test runner or assertion library than the rules name: migrate, or
   keep it and adapt the rules
 - failing tests: fix first, or stop

@@ -7,6 +7,12 @@
 - **Mutation:** `@stryker-mutator/core`. Prefer the runner plugin matching the
   test runner; the `command` runner works with any. Script: `test:mutation`.
   The floor is `thresholds.break`.
+- **Config:** `tests/eslint.config.mjs` and `tests/stryker.config.json`.
+  ESLint 10 finds its config from each linted file's folder, with `files`
+  patterns relative to it; older versions need `-c`. Stryker takes the path:
+  `stryker run tests/stryker.config.json`, with `$schema` pointing to
+  `../node_modules/`. An ESLint config that also lints application code stays
+  where it is.
 - **PR check:** `.github/workflows/mutation.yml` on `pull_request`, with
   `contents: read`: checkout, setup Node, `npm ci`, `npm run test:mutation`.
 - **Hook command:** `npm run lint:tests && npm test`. Add
