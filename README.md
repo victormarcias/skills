@@ -20,6 +20,7 @@ Victor's own agent skills.
 | [project-diagram](project-diagram/) | `/project-diagram`: draws a holistic architecture diagram of the current repo, colored by module type, with arrows from input to output. |
 | [readable](readable/) | `/readable`: finds changed lines over 80 columns, or cut short, in the current repo, or in all with `all`, and re-wraps them. |
 | [release](release/) | `/release`: promotes the changelog's Unreleased section into a version, tags `main`, and publishes a GitHub Release with a short Highlights summary. |
+| [scaffolding](scaffolding/) | `/scaffolding`: orders a project's folders, following the framework's conventions, after you approve the move plan. |
 
 ## Layout
 

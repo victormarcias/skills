@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="754"
+    viewBox="0 0 720 754" font-family="ui-monospace, Menlo, Consolas, monospace"
+    font-size="14">
+  <rect x="0" width="340" height="754" rx="10" fill="#1e1e1e"/>
+  <text x="20" y="32" fill="#ffffff" font-weight="bold">Before</text>
+  <path d="M20 46H320" stroke="#3a3a3a"/>
+  <text x="20" y="74" fill="#d4d4d4">auth-login.js</text>
+  <text x="20" y="98" fill="#d4d4d4">auth-session.js</text>
+  <text x="20" y="122" fill="#d4d4d4">auth.test.js</text>
+  <text x="20" y="146" fill="#d4d4d4">cart-total.js</text>
+  <text x="20" y="170" fill="#d4d4d4">cart.js</text>
+  <text x="20" y="194" fill="#d4d4d4">cart.test.js</text>
+  <text x="20" y="218" fill="#d4d4d4">deploy.sh</text>
+  <text x="20" y="242" fill="#d4d4d4">eslint.config.mjs</text>
+  <text x="20" y="266" fill="#d4d4d4">favicon.ico</text>
+  <text x="20" y="290" fill="#d4d4d4">font.woff2</text>
+  <text x="20" y="314" fill="#d4d4d4">index.html</text>
+  <text x="20" y="338" fill="#d4d4d4">logo.png</text>
+  <text x="20" y="362" fill="#d4d4d4">migrate.sh</text>
+  <text x="20" y="386" fill="#d4d4d4">package.json</text>
+  <text x="20" y="410" fill="#d4d4d4">README.md</text>
+  <text x="20" y="434" fill="#d4d4d4">robots.txt</text>
+  <text x="20" y="458" fill="#d4d4d4">screenshot.png</text>
+  <text x="20" y="482" fill="#d4d4d4">seed.sh</text>
+  <text x="20" y="506" fill="#d4d4d4">styles.css</text>
+  <text x="20" y="530" fill="#d4d4d4">vite.config.js</text>
+  <rect x="380" width="340" height="754" rx="10" fill="#1e1e1e"/>
+  <text x="400" y="32" fill="#ffffff"
+      font-weight="bold">After /scaffolding</text>
+  <path d="M400 46H700" stroke="#3a3a3a"/>
+  <text x="400" y="74" fill="#7cc4ff">assets/</text>
+  <text x="422" y="98" fill="#d4d4d4">font.woff2</text>
+  <text x="422" y="122" fill="#d4d4d4">logo.png</text>
+  <text x="400" y="146" fill="#7cc4ff">docs/</text>
+  <text x="422" y="170" fill="#d4d4d4">screenshot.png</text>
+  <text x="400" y="194" fill="#7cc4ff">public/</text>
+  <text x="422" y="218" fill="#d4d4d4">favicon.ico</text>
+  <text x="422" y="242" fill="#d4d4d4">robots.txt</text>
+  <text x="400" y="266" fill="#7cc4ff">scripts/</text>
+  <text x="422" y="290" fill="#d4d4d4">migrate.sh</text>
+  <text x="422" y="314" fill="#d4d4d4">seed.sh</text>
+  <text x="400" y="338" fill="#7cc4ff">source/</text>
+  <text x="422" y="362" fill="#7cc4ff">auth/</text>
+  <text x="444" y="386" fill="#d4d4d4">auth-login.js</text>
+  <text x="444" y="410" fill="#d4d4d4">auth-session.js</text>
+  <text x="422" y="434" fill="#7cc4ff">cart/</text>
+  <text x="444" y="458" fill="#d4d4d4">cart-total.js</text>
+  <text x="444" y="482" fill="#d4d4d4">cart.js</text>
+  <text x="422" y="506" fill="#d4d4d4">styles.css</text>
+  <text x="400" y="530" fill="#7cc4ff">tests/</text>
+  <text x="422" y="554" fill="#d4d4d4">auth.test.js</text>
+  <text x="422" y="578" fill="#d4d4d4">cart.test.js</text>
+  <text x="400" y="602" fill="#d4d4d4">deploy.sh</text>
+  <text x="400" y="626" fill="#d4d4d4">eslint.config.mjs</text>
+  <text x="400" y="650" fill="#d4d4d4">index.html</text>
+  <text x="400" y="674" fill="#d4d4d4">package.json</text>
+  <text x="400" y="698" fill="#d4d4d4">README.md</text>
+  <text x="400" y="722" fill="#d4d4d4">vite.config.js</text>
+  <text x="360" y="377" fill="#888888" font-size="26"
+      text-anchor="middle">→</text>
+</svg>
