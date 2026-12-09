@@ -25,5 +25,9 @@ own mock data, so the screenshots never need real data or services.
    with one `name=url` per screen. It needs Google Chrome and Node.js;
    `CHROME` points to another browser binary.
 4. **Check:** read each new image. Every screen must fit the width and
-   show the demo rows. If one looks wrong, say what, and stop.
+   show the demo rows. A large empty area (about a third of the image, in
+   one flat color) at the side or at the bottom is a defect: shoot that
+   screen again with a narrower or shorter viewport, or with a state that
+   fills it, and check again. If one still looks wrong, say what, and
+   stop.
 5. Leave the changes uncommitted.

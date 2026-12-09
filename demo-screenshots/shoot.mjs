@@ -18,7 +18,13 @@ const chrome = spawn(CHROME, ['--headless=new', '--hide-scrollbars',
   `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`,
   'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const done = () => { chrome.kill(); rmSync(profile, { recursive: true }); };
+// Chrome keeps writing to its profile until it exits, so wait before removing
+const done = async () => {
+  const closed = new Promise((resolve) => chrome.once('exit', resolve));
+  chrome.kill();
+  await closed;
+  rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+};
 
 let page;
 for (let i = 0; i < 50 && !page; i++) {
@@ -29,7 +35,7 @@ for (let i = 0; i < 50 && !page; i++) {
   } catch { }
 }
 if (!page) {
-  done();
+  await done();
   throw new Error('Chrome did not start');
 }
 
@@ -62,4 +68,4 @@ for (const screen of screens) {
 }
 
 socket.close();
-done();
+await done();
