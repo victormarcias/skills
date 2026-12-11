@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Formats a file with the standard formatter of its language and reports lint.
+
+Usage: lint.py <file>..., lint.py --all (every tracked file of the repo in
+the current directory, none in a fork), or as a PostToolUse hook (payload on
+stdin).
+Python goes through Ruff (format, then check) and Pyright (strict). Web and
+data files go through Prettier. A project's own Ruff or Prettier config wins over the
+defaults. Exits with 2 when the linter finds problems or a tool is
+missing, so the agent fixes them.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from typing import Any, cast
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+RUFF_DEFAULTS = os.path.join(HERE, "ruff.toml")
+PYRIGHT_DEFAULTS = os.path.join(HERE, "pyrightconfig.json")
+PRETTIER = {
+    ".js",
+    ".jsx",
+    ".ts",
+    ".tsx",
+    ".json",
+    ".css",
+    ".scss",
+    ".html",
+    ".yml",
+    ".yaml",
+}
+RUFF_FILES = ("ruff.toml", ".ruff.toml")
+PYRIGHT_FILES = ("pyrightconfig.json",)
+PRETTIER_FILES = (
+    ".prettierrc",
+    ".prettierrc.json",
+    ".prettierrc.yml",
+    ".prettierrc.yaml",
+    ".prettierrc.js",
+    ".prettierrc.cjs",
+    ".prettierrc.mjs",
+    "prettier.config.js",
+    "prettier.config.cjs",
+    "prettier.config.mjs",
+)
+
+
+def has_project_config(
+    path: str,
+    names: tuple[str, ...],
+    pyproject_key: str | None = None,
+    package_key: str | None = None,
+) -> bool:
+    folder = os.path.dirname(os.path.abspath(path))
+    while True:
+        if any(os.path.isfile(os.path.join(folder, n)) for n in names):
+            return True
+        for file, key in (
+            ("pyproject.toml", pyproject_key),
+            ("package.json", package_key),
+        ):
+            full = os.path.join(folder, file)
+            if key and os.path.isfile(full):
+                with open(full, encoding="utf-8") as handle:
+                    if key in handle.read():
+                        return True
+        parent = os.path.dirname(folder)
+        if parent == folder:
+            return False
+        folder = parent
+
+
+def runner(tool: str) -> list[str] | None:
+    if shutil.which(tool):
+        return [tool]
+    if tool == "ruff" and shutil.which("uvx"):
+        return ["uvx", "ruff"]
+    if tool == "pyright" and shutil.which("uvx"):
+        return ["uvx", "pyright"]
+    if tool == "prettier" and shutil.which("npx"):
+        return ["npx", "--yes", "prettier"]
+    return None
+
+
+def run(command: list[str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(command, capture_output=True, text=True)
+
+
+def lint_python(path: str) -> str | None:
+    ruff = runner("ruff")
+    if not ruff:
+        return "Ruff is missing: install it with `brew install ruff`."
+    config = []
+    if not has_project_config(path, RUFF_FILES, "[tool.ruff"):
+        config = ["--config", RUFF_DEFAULTS]
+    run(ruff + ["format", *config, path])
+    check = run(ruff + ["check", *config, "--output-format=concise", path])
+    problems = [check.stdout.strip()] if check.returncode else []
+    types = run_pyright(path)
+    if types:
+        problems.append(types)
+    return "\n".join(problems) or None
+
+
+def run_pyright(path: str) -> str | None:
+    pyright = runner("pyright")
+    if not pyright:
+        return "Pyright is missing: install it with `brew install pyright`."
+    config: list[str] = []
+    if not has_project_config(path, PYRIGHT_FILES, "[tool.pyright"):
+        config = ["--project", PYRIGHT_DEFAULTS]
+    result = run(pyright + [*config, path])
+    if result.returncode:
+        return result.stdout.strip()
+    return None
+
+
+def lint_prettier(path: str) -> str | None:
+    prettier = runner("prettier")
+    if not prettier:
+        return "Prettier is missing: install Node, then `npm i -g prettier`."
+    result = run(prettier + ["--write", path])
+    if result.returncode:
+        return (result.stderr or result.stdout).strip()
+    return None
+
+
+def lint(path: str) -> str | None:
+    if not os.path.isfile(path):
+        return None
+    ext = os.path.splitext(path)[1]
+    if ext in (".py", ".pyi"):
+        return lint_python(path)
+    if ext in PRETTIER:
+        return lint_prettier(path)
+    return None
+
+
+def tracked_files() -> list[str]:
+    remotes = run(["git", "remote"]).stdout.split()
+    if "upstream" in remotes:
+        return []
+    top = run(["git", "rev-parse", "--show-toplevel"]).stdout.strip()
+    files = run(["git", "-C", top, "ls-files"]).stdout.splitlines()
+    return [os.path.join(top, name) for name in files]
+
+
+def main() -> int:
+    paths: list[str] = sys.argv[1:]
+    if paths == ["--all"]:
+        paths = tracked_files()
+    elif not paths:
+        payload = cast("dict[str, Any]", json.load(sys.stdin))
+        tool_input = cast("dict[str, Any]", payload.get("tool_input") or {})
+        paths = [str(tool_input.get("file_path", ""))]
+    problems: list[str] = []
+    for path in filter(None, paths):
+        message = lint(path)
+        if message:
+            problems.append(f"{path}:\n{message}")
+    if not problems:
+        return 0
+    print("\n".join(problems), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
