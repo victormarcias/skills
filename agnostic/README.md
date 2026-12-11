@@ -1,7 +1,7 @@
 # agnostic
 
 `/agnostic` sweeps skills, code and docs in every repo under
-`~/Documents/GitHub` for agent, model and vendor names (and needless real
+`$PROJECTS_ROOT` for agent, model and vendor names (and needless real
 names of people), and proposes neutral wording such as "the agent" or "the
 cheapest model". Each skill's `README.md` is checked along with its
 `SKILL.md`. It keeps what really needs the name, like `CLAUDE.md`,

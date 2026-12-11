@@ -9,7 +9,9 @@ metadata:
 # Readable
 
 Checks the repo of the current directory. With the `all` parameter
-(`/readable all`), it checks every repo under `~/Documents/GitHub`.
+(`/readable all`), it checks every repo under `$PROJECTS_ROOT`.
+With `all` and `$PROJECTS_ROOT` empty, stop and ask the user to export it in
+`~/.zshenv` as the folder that holds the repos.
 
 1. Run the script next to this file:
 

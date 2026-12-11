@@ -3,7 +3,7 @@
 
 Usage: long_lines.py [--all | repo ...]. With no argument it checks the
 repo of the current directory; with --all, every repo under
-~/Documents/GitHub. Checks the lines added against HEAD and every
+PROJECTS_ROOT. Checks the lines added against HEAD and every
 line of untracked text files. Skips forks (a repo with an `upstream`
 remote), clean repos, Markdown table rows, frontmatter, and lines with no
 spaces. Emoji and wide characters count as 2 columns. In Markdown, a
@@ -122,7 +122,9 @@ def main():
     args = sys.argv[1:]
     top = git(".", "rev-parse", "--show-toplevel").strip()
     if args == ["--all"]:
-        root = os.path.expanduser("~/Documents/GitHub")
+        root = os.path.expanduser(os.environ.get("PROJECTS_ROOT", ""))
+        if not root:
+            sys.exit("Set PROJECTS_ROOT to the folder that holds the repos.")
         args = [os.path.join(root, n) for n in sorted(os.listdir(root))]
     repos = args or ([top] if top else [])
     for repo in repos:

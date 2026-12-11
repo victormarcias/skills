@@ -12,5 +12,5 @@ It runs only when you invoke it. With the `push` parameter (`/commit push`)
 it pushes the current branch after committing, without asking and never
 forced; without it, it never pushes. It only touches the local git
 repository, plus the remote when you pass `push`. With `all` (`/commit all`)
-it does the same in every repo under `~/Documents/GitHub` with changes.
+it does the same in every repo under `$PROJECTS_ROOT` with changes.
 Instructions: [SKILL.md](SKILL.md).

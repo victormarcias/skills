@@ -56,9 +56,11 @@ task go together, and a file that holds two tasks is split with `git add -p`.
    push and never ask about pushing, not even after a commit and not even if
    asked to "finish" the work.
 7. **All repos only with the `all` parameter** (`/commit all`): run steps
-   1 to 6 in every git repo under `~/Documents/GitHub` with changes in its
+   1 to 6 in every git repo under `$PROJECTS_ROOT` with changes in its
    working tree, one repo at a time, skipping clean repos. With `push` too,
    each repo is pushed before moving on to the next.
+   If `$PROJECTS_ROOT` is empty, stop and ask the user to export it in
+   `~/.zshenv` as the folder that holds the repos.
 8. **Report** in this shape, in the chat's language, and nothing else: one line
    saying it was committed on `<branch>` of `<repo>`, then one bullet per commit
    with its **Hash** (short) and **Message**, and a last bullet, **Push** (yes,

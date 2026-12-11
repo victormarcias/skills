@@ -1,6 +1,6 @@
 ---
 name: agnostic
-description: Find and remove agent, model and vendor names (Claude, Codex, Gemini, ChatGPT, Copilot, Cursor, DeepSeek, Anthropic, OpenAI…) and other needless proper names from skills, code and docs across every repo under ~/Documents/GitHub, so they read as agent-agnostic. Use when the user runs /agnostic or asks to make repos, skills or docs agnostic or free of agent names.
+description: Find and remove agent, model and vendor names (Claude, Codex, Gemini, ChatGPT, Copilot, Cursor, DeepSeek, Anthropic, OpenAI…) and other needless proper names from skills, code and docs across every repo under PROJECTS_ROOT, so they read as agent-agnostic. Use when the user runs /agnostic or asks to make repos, skills or docs agnostic or free of agent names.
 model: opus
 metadata:
   author: Victor Marcias
@@ -15,8 +15,10 @@ neutral: the user prefers it even where a skill only works with one agent.
 
 ## Scope
 
-- With no argument: every git repo under `~/Documents/GitHub`, plus the
+- With no argument: every git repo under `$PROJECTS_ROOT`, plus the
   skills linked into `~/.claude/skills/` (resolve the links to their repos).
+  If `$PROJECTS_ROOT` is empty, stop and ask the user to export it in
+  `~/.zshenv` as the folder that holds the repos.
 - With an argument: only the repos or paths it names (`/agnostic skills`,
   `/agnostic <repo>/scripts`).
 - Every skill folder in scope counts as a whole: its `SKILL.md` and its
