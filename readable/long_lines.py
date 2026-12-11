@@ -6,7 +6,7 @@ repo of the current directory; with --all, every repo under
 PROJECTS_ROOT. Checks the lines added against HEAD and every
 line of untracked text files. Skips forks (a repo with an `upstream`
 remote), clean repos, Markdown table rows, frontmatter, and lines with no
-spaces. Emoji and wide characters count as 2 columns. In Markdown, a
+spaces. Python files use 88 columns. Emoji and wide characters count as 2 columns. In Markdown, a
 changed line is also cut short when it ends before column 60 and the next
 line of its paragraph starts with a word that would fit on it. A line
 ending in a colon, and a next line starting with emphasis, mark a
@@ -20,6 +20,7 @@ import sys
 import unicodedata
 
 LIMIT = 80
+PYTHON_LIMIT = 88
 SHORT = 60
 
 
@@ -109,12 +110,13 @@ def check(repo):
         full = os.path.join(repo, path)
         front = frontmatter_lines(full)
         short = short_lines(full) if path.endswith(".md") else set()
+        limit = PYTHON_LIMIT if path.endswith((".py", ".pyi")) else LIMIT
         for number, line in lines:
             if number in front:
                 continue
             if number in short:
                 print(f"{full}:{number}: short")
-            elif not skip(line) and width(line) > LIMIT:
+            elif not skip(line) and width(line) > limit:
                 print(f"{full}:{number}: {width(line)}")
 
 
