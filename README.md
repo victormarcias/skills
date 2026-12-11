@@ -13,6 +13,7 @@ Victor's own agent skills.
 | [demo](demo/) | `/demo`: creates a self-contained demo with mocked data in the current repo, or prepares the existing one for deploy on GitHub Pages. |
 | [demo-screenshots](demo-screenshots/) | `/demo-screenshots`: takes one screenshot per feature of the repo's `demo/` with headless Chrome, retaking the ones the README already shows. |
 | [groom](groom/) | `/groom`: walks through the open questions one at a time as multiple-choice questions, with tables or charts when they help, and applies each answer. |
+| [install-firebase](install-firebase/) | `/install-firebase`: sets up a new Firebase project for the current repo, with a script you run that installs, sets secrets and deploys. |
 | [install-pr-agent](install-pr-agent/) | `/install-pr-agent`: adds the PR Agent workflow to the current repo, so every pull request gets a review from PR-Agent. |
 | [install-skills](install-skills/) | `/install-skills`: symlinks every skill of the folder you are in into `~/.claude/skills/` so they load in any project. |
 | [install-sponsor](install-sponsor/) | `/install-sponsor`: adds `.github/FUNDING.yml` to the current repo, so GitHub shows the Sponsor button with GitHub Sponsors and Cafecito. |
