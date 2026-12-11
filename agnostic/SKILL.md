@@ -18,7 +18,7 @@ neutral: the user prefers it even where a skill only works with one agent.
 - With no argument: every git repo under `~/Documents/GitHub`, plus the
   skills linked into `~/.claude/skills/` (resolve the links to their repos).
 - With an argument: only the repos or paths it names (`/agnostic skills`,
-  `/agnostic portfolio/scripts`).
+  `/agnostic <repo>/scripts`).
 - Every skill folder in scope counts as a whole: its `SKILL.md` and its
   `README.md` alike. A skill without a `README.md` is reported as such.
 - Skip forks (`gh repo view --json isFork` or an `upstream` remote): they keep
