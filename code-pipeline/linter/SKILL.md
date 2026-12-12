@@ -40,6 +40,17 @@ files are left alone.
 
 Never commit.
 
+## Check mode
+
+`lint.py --check <file>...` rewrites nothing: a file that needs formatting is
+reported as a problem and the exit code is 2. A pre-commit hook uses it through
+the `lint` command, linked once per machine:
+
+```bash
+mkdir -p ~/.local/bin
+ln -sf ~/.claude/skills/linter/lint.py ~/.local/bin/lint
+```
+
 ## Hook
 
 `lint.py` also runs as a global `PostToolUse` hook on `Write|Edit|MultiEdit`

@@ -9,5 +9,6 @@ With `all` it covers every tracked file of the repo, to lint existing code
 in one pass.
 
 The same [lint.py](lint.py) runs as a `PostToolUse` hook after every file the
-agent writes. It rewrites files in place and never commits.
+agent writes. It rewrites files in place and never commits. With `--check`
+it rewrites nothing and fails on unformatted files, for a pre-commit hook.
 Instructions: [SKILL.md](SKILL.md).

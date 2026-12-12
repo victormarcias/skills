@@ -13,8 +13,8 @@ lowers one on its own.
 
 | Gate | When | Checks |
 | --- | --- | --- |
-| Hook | every commit, local, no AI | test linter and tests |
-| Second opinion | on demand, before a commit | external reviewer |
+| Hook | every commit, local, no AI | `lint --check`, test linter and tests |
+| Second opinion | on demand, before a commit | `/second-opinion` |
 | Mutation | every pull request, and local on demand | score above the floor |
 
 Run from the repo's root. Leave everything uncommitted.
@@ -64,16 +64,15 @@ Done when every incompatibility has an answer from the user.
    answers. Merge with an existing section.
 3. **Hook.** Copy [pre-commit](pre-commit) to `tests/hooks/pre-commit`, fill
    its command, make it executable and run
-   `git config core.hooksPath tests/hooks`.
+   `git config core.hooksPath tests/hooks`. The template already runs
+   `lint --check` on the staged files; the `lint` command is linked once per
+   machine, see `/linter`.
 4. **Mutation floor.** Add one local command that runs mutation testing, the
    same one the pull request check runs. Run it once, show the score per
    file, ask for the floor (recommended: the current score, rounded down) and
    make the command fail below it.
-5. **Second opinion.** Link [second-opinion.py](second-opinion.py) as
-   `~/.local/bin/second-opinion`. The user stores `DEEPSEEK_API_KEY` in
-   `~/.config/second-opinion/.env`; never read, ask for or handle the key.
-
-Skip the second opinion if the user declined external review.
+5. **Second opinion.** Run `/second-opinion` to install its command, unless
+   the user declined external review.
 
 ## 4. Prove the local gates
 

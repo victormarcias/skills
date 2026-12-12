@@ -1,9 +1,10 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S python3 -I
 """Formats a file with the standard formatter of its language and reports lint.
 
 Usage: lint.py <file>..., lint.py --all (every tracked file of the repo in
 the current directory, none in a fork), or as a PostToolUse hook (payload on
-stdin).
+stdin). With --check first, nothing is rewritten: a file that needs formatting
+is reported as a problem.
 Python goes through Ruff (format, then check) and Pyright (strict). Web and
 data files go through Prettier. A project's own Ruff or Prettier config wins over the
 defaults. Exits with 2 when the linter finds problems or a tool is
@@ -19,7 +20,7 @@ import subprocess
 import sys
 from typing import Any, cast
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.realpath(__file__))
 RUFF_DEFAULTS = os.path.join(HERE, "ruff.toml")
 PYRIGHT_DEFAULTS = os.path.join(HERE, "pyrightconfig.json")
 PRETTIER = {
@@ -87,6 +88,9 @@ def runner(tool: str) -> list[str] | None:
     return None
 
 
+CHECK = False
+
+
 def run(command: list[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(command, capture_output=True, text=True)
 
@@ -98,9 +102,16 @@ def lint_python(path: str) -> str | None:
     config = []
     if not has_project_config(path, RUFF_FILES, "[tool.ruff"):
         config = ["--config", RUFF_DEFAULTS]
-    run(ruff + ["format", *config, path])
+    problems: list[str] = []
+    if CHECK:
+        unformatted = run(ruff + ["format", "--check", *config, path])
+        if unformatted.returncode:
+            problems.append(f"{path} needs formatting.")
+    else:
+        run(ruff + ["format", *config, path])
     check = run(ruff + ["check", *config, "--output-format=concise", path])
-    problems = [check.stdout.strip()] if check.returncode else []
+    if check.returncode:
+        problems.append(check.stdout.strip())
     types = run_pyright(path)
     if types:
         problems.append(types)
@@ -124,7 +135,7 @@ def lint_prettier(path: str) -> str | None:
     prettier = runner("prettier")
     if not prettier:
         return "Prettier is missing: install Node, then `npm i -g prettier`."
-    result = run(prettier + ["--write", path])
+    result = run(prettier + ["--check" if CHECK else "--write", path])
     if result.returncode:
         return (result.stderr or result.stdout).strip()
     return None
@@ -151,7 +162,11 @@ def tracked_files() -> list[str]:
 
 
 def main() -> int:
+    global CHECK
     paths: list[str] = sys.argv[1:]
+    if paths[:1] == ["--check"]:
+        CHECK = True
+        paths = paths[1:]
     if paths == ["--all"]:
         paths = tracked_files()
     elif not paths:

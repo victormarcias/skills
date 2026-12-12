@@ -1,10 +1,11 @@
 #!/bin/sh
-# Blocks the commit when the test linter or the tests fail on the staged
-# content.
+# Blocks the commit when the language linter, the test linter or the tests
+# fail on the staged content.
 
 # GUI Git clients start with a short PATH
-PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
 cd "$(git rev-parse --show-toplevel)" || exit 1
+files=$(git diff --cached --name-only --diff-filter=ACMR)
 
 root=$PWD
 staged=$(mktemp -d) || exit 1
@@ -16,5 +17,14 @@ done
 # Git commands run by the tests must not reach this repo
 unset $(git rev-parse --local-env-vars)
 cd "$staged" || exit 1
+
+if [ -n "$files" ]; then
+  command -v lint >/dev/null || {
+    echo "The lint command is missing: link it (see the linter skill)."
+    exit 1
+  }
+  # shellcheck disable=SC2086
+  lint --check $files || exit 1
+fi
 
 <command>
