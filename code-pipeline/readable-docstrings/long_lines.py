@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Lists changed lines over 80 columns, or cut short, in Git repos.
 
-Usage: long_lines.py [--all | repo ...]. With no argument it checks the
-repo of the current directory; with --all, every repo under
-PROJECTS_ROOT. Checks the lines added against HEAD and every
+Usage: long_lines.py [--markdown | --code] [--all | repo ...]. With no
+argument it checks the repo of the current directory; with --all, every repo
+under PROJECTS_ROOT. --markdown looks only at .md files and --code at every
+other file. Checks the lines added against HEAD and every
 line of untracked text files. Skips forks (a repo with an `upstream`
 remote), clean repos, Markdown table rows, frontmatter, and lines with no
 spaces. Python files use 88 columns. Emoji and wide characters count as 2 columns. In Markdown, a
@@ -22,6 +23,7 @@ import unicodedata
 LIMIT = 80
 PYTHON_LIMIT = 88
 SHORT = 60
+ONLY = None  # "markdown", "code" or None for every file
 
 
 def width(text):
@@ -107,6 +109,8 @@ def check(repo):
     if "upstream" in git(repo, "remote").split():
         return
     for path, lines in added_lines(repo).items():
+        if (ONLY == "markdown") != path.endswith(".md") and ONLY:
+            continue
         full = os.path.join(repo, path)
         front = frontmatter_lines(full)
         short = short_lines(full) if path.endswith(".md") else set()
@@ -121,7 +125,12 @@ def check(repo):
 
 
 def main():
+    global ONLY
     args = sys.argv[1:]
+    for flag in ("markdown", "code"):
+        if "--" + flag in args:
+            ONLY = flag
+            args.remove("--" + flag)
     top = git(".", "rev-parse", "--show-toplevel").strip()
     if args == ["--all"]:
         root = os.path.expanduser(os.environ.get("PROJECTS_ROOT", ""))
