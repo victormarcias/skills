@@ -1,7 +1,7 @@
 ---
 name: prune-stale-branches
 description: Delete the local git branches whose upstream was deleted on the remote, in the current repo, or in every repo under PROJECTS_ROOT with the all parameter. Use when the user runs /prune-stale-branches or asks to clean up gone or merged local branches.
-model: sonnet
+model: haiku
 metadata:
   author: Victor Marcias
 ---

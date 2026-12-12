@@ -111,10 +111,10 @@ too so they still match.
 3. Show a short table per repo of the replacements: file, line, current text,
    proposed text. Then list the kept hits grouped by reason, each group with
    a few sample lines, so the user sees what stays.
-4. Groom the kept groups one at a time with `AskUserQuestion`, as `/groom`
-   does: the recommended option first, apply each answer before the next
-   question. Then ask for the go-ahead on the replacement table; the user may
-   approve all, some repos or drop single rows.
+4. Go through the kept groups one at a time with `AskUserQuestion`, as
+   `/breakdown` does: the recommended option first, apply each answer before the
+   next question. Then ask for the go-ahead on the replacement table; the
+   user may approve all, some repos or drop single rows.
 5. Apply the approved changes with exact edits, one file at a time.
 6. Re-wrap every touched paragraph to the repo's line limit (80 columns by
    default): reflow the whole paragraph, not only the edited line, so no
