@@ -9,28 +9,31 @@ Victor's own agent skills.
 | [agnostic](agnostic/) | `/agnostic`: finds agent, model and vendor names in skills, code and docs across all repos and replaces them with neutral wording, after you approve. |
 | [ai-news](ai-news/) | `/ai-news`: shows the last 14 days of AI updates from DeepSeek, Gemini, OpenAI and Anthropic, read only from their official docs, in an arrow-key viewer; opened items stay hidden until `clear`. |
 | [brand-name-check](brand-name-check/) | `/brand-name-check`: scores proposed brand names against their purpose: brand fit, recall, audience, eyeballing, domains and SEO, with variants and a clear winner. |
-| [commit](commit/) | `/commit`: commits the current changes on the checked-out branch with one short message and no co-author line; with `push`, also pushes, and with `all`, runs on every repo. |
+| [breakdown](breakdown/) | `/breakdown`: splits a larger task from the conversation into ordered steps and walks through them, asking a multiple-choice question wherever a step needs a decision. |
+| [commit](code-pipeline/commit/) | `/commit`: commits the current changes on the checked-out branch with one short message and no co-author line; with `push`, also pushes, and with `all`, runs on every repo. |
 | [demo](demo/) | `/demo`: creates a self-contained demo with mocked data in the current repo, or prepares the existing one for deploy on GitHub Pages. |
 | [demo-screenshots](demo-screenshots/) | `/demo-screenshots`: takes one screenshot per feature of the repo's `demo/` with headless Chrome, retaking the ones the README already shows. |
-| [groom](groom/) | `/groom`: walks through the open questions one at a time as multiple-choice questions, with tables or charts when they help, and applies each answer. |
-| [install-firebase](install-firebase/) | `/install-firebase`: sets up a new Firebase project for the current repo, with a script you run that installs, sets secrets and deploys. |
-| [install-pr-agent](install-pr-agent/) | `/install-pr-agent`: adds the PR Agent workflow to the current repo, so every pull request gets a review from PR-Agent. |
+| [install-firebase](code-pipeline/install-firebase/) | `/install-firebase`: sets up a new Firebase project for the current repo, with a script you run that installs, sets secrets and deploys. |
+| [install-pr-agent](code-pipeline/install-pr-agent/) | `/install-pr-agent`: adds the PR Agent workflow to the current repo, so every pull request gets a review from PR-Agent. |
 | [install-skills](install-skills/) | `/install-skills`: symlinks every skill of the folder you are in into `~/.claude/skills/` so they load in any project. |
 | [install-sponsor](install-sponsor/) | `/install-sponsor`: adds `.github/FUNDING.yml` to the current repo, so GitHub shows the Sponsor button with GitHub Sponsors and Cafecito. |
 | [install-terminal-statusline](install-terminal-statusline/) | `/install-terminal-statusline`: writes the status line script and registers it in `~/.claude/settings.json`, so the terminal shows project, model and tokens. |
-| [install-test-guardrails](install-test-guardrails/) | `/install-test-guardrails`: guards the current repo against weak tests with a local pre-commit hook, mutation testing and an on-demand second opinion, asking about each incompatibility. |
+| [install-test-guardrails](code-pipeline/install-test-guardrails/) | `/install-test-guardrails`: guards the current repo against weak tests with a local pre-commit hook, mutation testing and an on-demand second opinion, asking about each incompatibility. |
 | [links](links/) | `/links`: lists the APIs, consoles and admin or test pages of the current repo in the terminal, grouped and clickable. |
-| [linter](linter/) | `/linter`: formats and lints the changed files with one tool per language (Ruff for Python, Prettier for web and data files); also runs as a hook after every file the agent writes. |
+| [linter](code-pipeline/linter/) | `/linter`: formats and lints the changed files with one tool per language (Ruff for Python, Prettier for web and data files); also runs as a hook after every file the agent writes. |
 | [prune-stale-branches](prune-stale-branches/) | `/prune-stale-branches`: deletes the local branches whose upstream was deleted on the remote, in the current repo or in all with `all`, and shows the script's output with each hash. |
 | [printable](printable/) | `/printable`: turns a file (slideshow, doc, PDF) into an ink-saving PDF for a black and white laser printer, without sending anything to the printer. |
 | [project-diagram](project-diagram/) | `/project-diagram`: draws a holistic architecture diagram of the current repo, colored by module type, with arrows from input to output. |
-| [readable](readable/) | `/readable`: finds changed lines over 80 columns, or cut short, in the current repo, or in all with `all`, and re-wraps them. |
-| [release](release/) | `/release`: promotes the changelog's Unreleased section into a version, tags `main`, and publishes a GitHub Release with a short Highlights summary. |
+| [readable-docstrings](code-pipeline/readable-docstrings/) | `/readable-docstrings`: finds changed lines over 80 columns in docstrings, comments and code, in the current repo or in all with `all`, and re-wraps or splits them. |
+| [readable-markdowns](code-pipeline/readable-markdowns/) | `/readable-markdowns`: finds changed Markdown lines over 80 columns, or cut short, in the current repo or in all with `all`, and re-wraps their paragraphs. |
+| [release](code-pipeline/release/) | `/release`: promotes the changelog's Unreleased section into a version, tags `main`, and publishes a GitHub Release with a short Highlights summary. |
 | [scaffolding](scaffolding/) | `/scaffolding`: orders a project's folders, following the framework's conventions, after you approve the move plan. |
+| [second-opinion](code-pipeline/second-opinion/) | `/second-opinion`: sends the uncommitted changes to an external reviewer that answers as a skeptic, after listing the files that would leave the machine. |
 
 ## Layout
 
-One folder per skill, named after the skill:
+One folder per skill, named after the skill. Related skills can share a group
+folder one level down, such as `code-pipeline/`:
 
 ```
 <skill-name>/
@@ -57,6 +60,7 @@ first time.
 
 ## Adding a skill
 
-1. Create `<skill-name>/SKILL.md` and `<skill-name>/README.md`.
+1. Create `<skill-name>/SKILL.md` and `<skill-name>/README.md`, inside a group
+   folder if it belongs to one.
 2. Link it into `~/.claude/skills/` as above, or run `/install-skills`.
 3. Add a row to the table in this README.

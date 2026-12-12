@@ -14,7 +14,9 @@ symlink to the skill's folder in the repo, so a change to the repo is live
 without installing again.
 
 1. **Source is the current directory.** A skill is any folder in it that has
-   a `SKILL.md`. If the current directory has none, say so and stop.
+   a `SKILL.md`, or one inside a group folder one level down (such as
+   `code-pipeline/`). The link is named after the skill's own folder. If the
+   current directory has none, say so and stop.
 2. **Warn before replacing, once.** Make a single list of the skills that
    already exist in `~/.claude/skills/` as a real folder or as a symlink
    pointing somewhere else, and show it in one message, saying that linking
@@ -26,7 +28,8 @@ without installing again.
    Skip a skill whose symlink already points to the right folder. Otherwise
    move the old entry aside with
    `mv ~/.claude/skills/<skill> "$TMPDIR/<skill>.old"` and run
-   `ln -s "$PWD/<skill>" ~/.claude/skills/<skill>`. The link target is
+   `ln -s "$PWD/<path>" ~/.claude/skills/<skill>`, where `<path>` is the
+   skill's folder from the current directory. The link target is
    absolute, because a relative one breaks when resolved from
    `~/.claude/skills/`. Only touch the folders of the skills being linked:
    anything else in `~/.claude/skills/` stays as it is.
