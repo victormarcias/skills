@@ -7,17 +7,21 @@ green. Opening a row shows its summary and its link.
 Up/down (or k/j) move, right or Enter opens and closes, left closes, o
 opens the link in the browser, q or Esc quits. An item is added to
 seen.json, next to the input file, when it is opened, and items already in
-seen.json are not shown.
+seen.json are shown struck through, so they can still be read again.
 
 Usage: viewer.py FILE       shows the table in this terminal.
-       viewer.py --open FILE  shows it in a new iTerm tab (or Terminal
-                              window), since the keys need a real tty.
+       viewer.py --close FILE shows it and, in an Orca terminal, closes that
+                              tab when the viewer quits.
+       viewer.py --open FILE  shows it in a new Orca terminal, iTerm tab or
+                              Terminal window (the first one available),
+                              since the keys need a real tty.
 """
 import datetime
 import json
 import os
 import select
 import shlex
+import shutil
 import subprocess
 import sys
 import termios
@@ -34,6 +38,7 @@ COLORS = {
     "pricing": ("\x1b[38;5;71m", "\x1b[38;5;83m"),
 }
 BOLD = "\x1b[1m"
+STRIKE = "\x1b[9m"
 RESET = "\x1b[0m"
 ALT_ON, ALT_OFF = "\x1b[?1049h", "\x1b[?1049l"
 HIDE, SHOW = "\x1b[?25l", "\x1b[?25h"
@@ -110,13 +115,16 @@ def build(items, opened, width):
     return head, lines, spans
 
 
-def style(line, selected, items):
+def style(line, selected, items, seen):
     kind, n, text = line
     if kind in ("row", "cont"):
         mark = "> " if kind == "row" and n == selected else "  "
         normal, bright = COLORS.get(items[n].get("kind"),
                                     (NEAR_WHITE, WHITE))
         base = BOLD + bright if n == selected else normal
+        if item_key(items[n]) in seen:
+            base = BOLD + bright if n == selected else GRAY
+            return base + mark + STRIKE + text + RESET
         return base + mark + text + RESET
     if kind == "meta":
         return GRAY + text + RESET
@@ -136,7 +144,7 @@ def footer(width):
     return text + RESET
 
 
-def run(items, seen_path):
+def run(items, seen_path, seen):
     if not items:
         print("No new AI news in the period.")
         return
@@ -156,7 +164,7 @@ def run(items, seen_path):
             if end > off + room:
                 off = max(start, end - room)
             top = [GRAY + clip(h, width) + RESET for h in head]
-            shown = [style(l, sel, items) for l in lines[off:off + room]]
+            shown = [style(l, sel, items, seen) for l in lines[off:off + room]]
             frame = "\x1b[H\x1b[2J" + "\r\n".join(top + shown)
             frame += "\x1b[%d;1H%s" % (height, footer(width))
             os.write(fd, frame.encode())
@@ -179,16 +187,44 @@ def run(items, seen_path):
                 opened.discard(sel)
             if key in ("toggle", "right") and sel in opened:
                 remember(items[sel], seen_path)
+                seen.add(item_key(items[sel]))
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, saved)
         os.write(fd, (SHOW + ALT_OFF).encode())
         os.close(fd)
 
 
+def close_orca_tab():
+    """Close the Orca tab this viewer runs in, if it runs in one."""
+    handle = os.environ.get("ORCA_TERMINAL_HANDLE")
+    orca = shutil.which("orca")
+    if handle and orca:
+        subprocess.Popen(
+            [orca, "terminal", "close", "--terminal", handle, "--tab"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            start_new_session=True)
+
+
+def open_orca(cmd):
+    """Run the command in a new terminal of the active Orca workspace.
+    Returns False when Orca is not there, so another terminal is tried."""
+    orca = shutil.which("orca")
+    if not orca:
+        return False
+    done = subprocess.run(
+        [orca, "terminal", "create", "--worktree", "active", "--title",
+         "AI changelogs", "--command", cmd, "--focus"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return done.returncode == 0
+
+
 def open_window(path):
     """Run this viewer in a new terminal tab (the keys need a real tty)."""
-    args = [sys.executable, os.path.abspath(__file__), os.path.abspath(path)]
-    cmd = " ".join(shlex.quote(x) for x in args)
+    me, file = os.path.abspath(__file__), os.path.abspath(path)
+    close = [sys.executable, me, "--close", file]
+    if open_orca(" ".join(shlex.quote(x) for x in close)):
+        return
+    cmd = " ".join(shlex.quote(x) for x in [sys.executable, me, file])
     cmd = cmd.replace("\\", "\\\\").replace('"', '\\"')
     iterm = os.path.isdir("/Applications/iTerm.app")
     script = ('tell application "iTerm"\nactivate\n'
@@ -209,18 +245,22 @@ def main():
     if args[:1] == ["--open"] and len(args) == 2:
         open_window(args[1])
         return
+    close = args[:1] == ["--close"]
+    if close:
+        args = args[1:]
     if len(args) != 1:
         sys.exit(__doc__)
     with open(args[0]) as f:
         items = json.load(f)
     seen_path = os.path.join(os.path.dirname(args[0]), "seen.json")
-    keys = {key(s) for s in load_seen(seen_path)}
-    items = [i for i in items if key(i) not in keys]
+    seen = {item_key(s) for s in load_seen(seen_path)}
     items.sort(key=lambda i: i["date"], reverse=True)
-    run(items, seen_path)
+    run(items, seen_path, seen)
+    if close:
+        close_orca_tab()
 
 
-def key(item):
+def item_key(item):
     return (item["date"], item["vendor"], item["headline"])
 
 
@@ -235,7 +275,7 @@ def load_seen(path):
 def remember(item, path):
     """Add an opened item to the seen list, once."""
     seen = load_seen(path)
-    if key(item) in {key(s) for s in seen}:
+    if item_key(item) in {item_key(s) for s in seen}:
         return
     seen.append({k: item[k] for k in ("date", "vendor", "headline", "link")})
     with open(path, "w") as f:
