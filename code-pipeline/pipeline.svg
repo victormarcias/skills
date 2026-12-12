@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 480" width="1120" height="480" font-family="Helvetica, Arial, sans-serif">
+  <title>code-pipeline</title>
+  <desc>The path of a change: pre-commit checks, commit, pull request checks, release and deploy, with the skill that handles each stage.</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .col { fill: #f6f7f9; stroke: #d8dbe0; }
+    .stage { fill: #222222; font-size: 14px; font-weight: bold; }
+    .where { fill: #666666; font-size: 11px; }
+    .check { fill: #e8f1ff; stroke: #2f6fdb; stroke-width: 2; }
+    .advice { fill: #fff4e0; stroke: #d98a00; stroke-width: 2; }
+    .ship { fill: #e6f6ea; stroke: #2e9e57; stroke-width: 2; }
+    .deploy { fill: #f0e9ff; stroke: #7a4fd1; stroke-width: 2; }
+    .ext { fill: #ffffff; stroke: #666666; stroke-width: 2; stroke-dasharray: 6 4; }
+    .name { font-size: 12.5px; font-weight: bold; }
+    .n-check { fill: #1d2b44; }
+    .n-advice { fill: #4a3000; }
+    .n-ship { fill: #17381f; }
+    .n-deploy { fill: #2a1a52; }
+    .desc { fill: #444455; font-size: 11px; }
+    .ext-name { fill: #333333; font-size: 12px; }
+    .arrow { stroke: #555555; stroke-width: 2; fill: none; }
+    .dashed { stroke-dasharray: 5 4; }
+    .head { fill: #555555; }
+    .legend { fill: #333333; font-size: 12px; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .col { fill: #161b22; stroke: #30363d; }
+      .stage { fill: #e6edf3; }
+      .where { fill: #9aa4af; }
+      .check { fill: #12233d; stroke: #4c8dff; }
+      .advice { fill: #33260a; stroke: #e0a030; }
+      .ship { fill: #0f2a1a; stroke: #3fb96b; }
+      .deploy { fill: #241a40; stroke: #9a7cf0; }
+      .ext { fill: #0d1117; stroke: #8b949e; }
+      .n-check { fill: #cfe0ff; }
+      .n-advice { fill: #ffe2a8; }
+      .n-ship { fill: #bdeccb; }
+      .n-deploy { fill: #dccfff; }
+      .desc { fill: #b6bfca; }
+      .ext-name { fill: #d0d7de; }
+      .arrow { stroke: #9aa4af; }
+      .head { fill: #9aa4af; }
+      .legend { fill: #d0d7de; }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path class="head" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+  </defs>
+  <rect class="bg" width="1120" height="480"/>
+
+  <!-- stage columns -->
+  <rect class="col" x="20" y="20" width="200" height="370" rx="10"/>
+  <rect class="col" x="240" y="20" width="200" height="370" rx="10"/>
+  <rect class="col" x="460" y="20" width="200" height="370" rx="10"/>
+  <rect class="col" x="680" y="20" width="200" height="370" rx="10"/>
+  <rect class="col" x="900" y="20" width="200" height="370" rx="10"/>
+  <g class="stage" text-anchor="middle">
+    <text x="120" y="44">Pre-commit</text>
+    <text x="340" y="44">Commit</text>
+    <text x="560" y="44">Pull request</text>
+    <text x="780" y="44">Release</text>
+    <text x="1000" y="44">Deploy</text>
+  </g>
+  <g class="where" text-anchor="middle">
+    <text x="120" y="60">local, seconds</text>
+    <text x="340" y="60">local</text>
+    <text x="560" y="60">CI, minutes</text>
+    <text x="780" y="60">main</text>
+    <text x="1000" y="60">hosting</text>
+  </g>
+
+  <!-- stage arrows -->
+  <g class="arrow" marker-end="url(#arrow)">
+    <path d="M220,107 L240,107"/>
+    <path d="M440,107 L460,107"/>
+    <path d="M660,107 L680,107"/>
+    <path d="M880,107 L900,107"/>
+  </g>
+
+  <!-- pre-commit -->
+  <rect class="check" x="35" y="80" width="170" height="54" rx="8"/>
+  <rect class="check" x="35" y="148" width="170" height="54" rx="8"/>
+  <rect class="check" x="35" y="216" width="170" height="54" rx="8"/>
+  <rect class="check" x="35" y="284" width="170" height="54" rx="8"/>
+  <g class="name n-check" text-anchor="middle">
+    <text x="120" y="102">linter</text>
+    <text x="120" y="170">readable-docstrings</text>
+    <text x="120" y="238">readable-markdowns</text>
+    <text x="120" y="306">install-test-guardrails</text>
+  </g>
+  <g class="desc" text-anchor="middle">
+    <text x="120" y="120">Ruff, Pyright strict, Prettier</text>
+    <text x="120" y="188">docstrings, comments, code</text>
+    <text x="120" y="256">Markdown, 80 columns</text>
+    <text x="120" y="324">test linter and tests hook</text>
+  </g>
+
+  <!-- commit -->
+  <rect class="ship" x="255" y="80" width="170" height="54" rx="8"/>
+  <text class="name n-ship" x="340" y="102" text-anchor="middle">commit</text>
+  <text class="desc" x="340" y="120" text-anchor="middle">one short message</text>
+
+  <!-- pull request -->
+  <rect class="check" x="475" y="80" width="170" height="54" rx="8"/>
+  <text class="name n-check" x="560" y="102" text-anchor="middle">install-test-guardrails</text>
+  <text class="desc" x="560" y="120" text-anchor="middle">mutation score above a floor</text>
+  <rect class="advice" x="475" y="148" width="170" height="54" rx="8"/>
+  <rect class="advice" x="475" y="216" width="170" height="54" rx="8"/>
+  <g class="name n-advice" text-anchor="middle">
+    <text x="560" y="170">second-opinion</text>
+    <text x="560" y="238">install-pr-agent</text>
+  </g>
+  <g class="desc" text-anchor="middle">
+    <text x="560" y="188">external review of the diff</text>
+    <text x="560" y="256">AI review on every PR</text>
+  </g>
+  <path class="arrow dashed" d="M560,270 L560,306" marker-end="url(#arrow)"/>
+  <rect class="ext" x="475" y="306" width="170" height="44" rx="8"/>
+  <text class="ext-name" x="560" y="333" text-anchor="middle">PR Agent, CodeRabbit, ...</text>
+
+  <!-- release -->
+  <rect class="ship" x="695" y="80" width="170" height="54" rx="8"/>
+  <text class="name n-ship" x="780" y="102" text-anchor="middle">release</text>
+  <text class="desc" x="780" y="120" text-anchor="middle">changelog, tag, version</text>
+  <path class="arrow dashed" d="M780,134 L780,170" marker-end="url(#arrow)"/>
+  <rect class="ext" x="695" y="170" width="170" height="44" rx="8"/>
+  <text class="ext-name" x="780" y="197" text-anchor="middle">GitHub Release</text>
+
+  <!-- deploy -->
+  <rect class="deploy" x="915" y="80" width="170" height="54" rx="8"/>
+  <text class="name n-deploy" x="1000" y="102" text-anchor="middle">install-firebase</text>
+  <text class="desc" x="1000" y="120" text-anchor="middle">project, secrets, deploy</text>
+  <path class="arrow dashed" d="M1000,134 L1000,170" marker-end="url(#arrow)"/>
+  <rect class="ext" x="915" y="170" width="170" height="44" rx="8"/>
+  <text class="ext-name" x="1000" y="197" text-anchor="middle">Firebase</text>
+
+  <!-- legend -->
+  <rect class="check" x="20" y="420" width="18" height="14" rx="3"/>
+  <text class="legend" x="46" y="432">check: pass or fail</text>
+  <rect class="advice" x="220" y="420" width="18" height="14" rx="3"/>
+  <text class="legend" x="246" y="432">advice: the user decides</text>
+  <rect class="ship" x="450" y="420" width="18" height="14" rx="3"/>
+  <text class="legend" x="476" y="432">ship</text>
+  <rect class="deploy" x="550" y="420" width="18" height="14" rx="3"/>
+  <text class="legend" x="576" y="432">deploy</text>
+  <rect class="ext" x="670" y="420" width="18" height="14" rx="3"/>
+  <text class="legend" x="696" y="432">external service</text>
+</svg>
