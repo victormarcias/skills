@@ -29,6 +29,7 @@ Victor's own agent skills.
 | [release](code-pipeline/release/) | `/release`: promotes the changelog's Unreleased section into a version, tags `main`, and publishes a GitHub Release with a short Highlights summary. |
 | [scaffolding](productivity/scaffolding/) | `/scaffolding`: orders a project's folders, following the framework's conventions, after you approve the move plan. |
 | [second-opinion](code-pipeline/second-opinion/) | `/second-opinion`: sends the uncommitted changes to an external reviewer that answers as a skeptic, after listing the files that would leave the machine. |
+| [verbose](productivity/verbose/) | `/verbose N`: lists what was done in the last N messages of the session, as a table of steps; `full` adds calls, output, times and tokens. |
 
 ## Layout
 
