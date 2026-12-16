@@ -1,6 +1,6 @@
 ---
 name: linter
-description: Format and lint the changed files of the current repo with one standard tool per language (Ruff for Python, Prettier for web and data files). Also runs after every file the agent writes, through a hook. Use when the user runs /linter or asks to format, lint or tidy code like VS Code does.
+description: Format and lint the changed files of the current repo with one standard tool per language (Ruff for Python, ESLint for JS and TS, Prettier for other web and data files, ShellCheck for bash). Also runs after every file the agent writes, through a hook. Use when the user runs /linter or asks to format, lint or tidy code like VS Code does.
 model: haiku
 metadata:
   author: Victor Marcias
@@ -14,10 +14,20 @@ the repo instead, and does nothing in a fork:
 
 - Python (`.py`, `.pyi`): Ruff, `format` then `check`, 88 columns, then
   Pyright in strict mode for types.
-- JS, TS, JSON, CSS, HTML, YAML: Prettier, 80 columns.
+- JS, TS: ESLint, recommended and style rules, 80 columns.
+- JSON, CSS, HTML, YAML: Prettier, 80 columns.
+- Bash and sh (`.sh`, `.bash`, or the shebang): ShellCheck, which reports
+  and rewrites nothing. zsh is not covered.
 
-A project's own Ruff, Pyright or Prettier config wins over these defaults. Other
-files are left alone.
+A project's own Ruff, Pyright, ESLint, Prettier or ShellCheck config wins
+over these defaults. A project with a Prettier config and no ESLint config
+keeps Prettier as the formatter of its JS and TS. Other files are left alone.
+
+The default ESLint packages are installed once per machine:
+
+```bash
+npm ci --prefix <this skill's folder>
+```
 
 1. List the changed and untracked files (skip this with `all`):
 
@@ -32,11 +42,14 @@ files are left alone.
    python3 -I <this skill's folder>/lint.py --all
    ```
 
-   It rewrites each file in place and prints the lint problems Ruff or
-   Prettier could not fix. No output means nothing to fix: say so in one
+   It rewrites each file in place and prints the lint problems the tools
+   could not fix. No output means nothing to fix: say so in one
    line and stop.
 3. Fix each reported problem in the code, then run the script again until
    it prints nothing.
+4. If the repo has JS or TS files, a Prettier config and no ESLint config,
+   end by suggesting ESLint as the best option, in one line. Change no
+   config without a yes.
 
 Never commit.
 

@@ -1,9 +1,11 @@
 # linter
 
 `/linter` formats and lints the uncommitted files of the current repo with
-one standard tool per language: Ruff and Pyright (strict) for Python, and
-Prettier for JS, TS, JSON, CSS, HTML and YAML. A project's own Ruff, Pyright
-or Prettier config wins.
+one standard tool per language: Ruff and Pyright (strict) for Python, ESLint
+for JS and TS, Prettier for JSON, CSS, HTML and YAML, and ShellCheck for
+bash. A project's own config wins, and a JS or TS repo on Prettier alone gets
+ESLint suggested as the best option. The default ESLint needs `npm ci` once in
+this folder.
 
 With `all` it covers every tracked file of the repo, to lint existing code
 in one pass.
