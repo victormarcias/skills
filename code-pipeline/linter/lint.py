@@ -6,11 +6,11 @@ the current directory, none in a fork), or as a PostToolUse hook (payload on
 stdin). With --check first, nothing is rewritten: a file that needs formatting
 is reported as a problem.
 Python goes through Ruff (format, then check) and Pyright (strict). JS and TS
-go through ESLint. Markdown goes through Prettier with its prose re-wrapped,
-except in forks. Other web and data files go through Prettier. Bash and sh
-scripts go through ShellCheck, which only reports. A project's own config
-wins over the defaults. Exits with 2 when the linter finds problems or a tool
-is missing, so the agent fixes them.
+go through ESLint. Markdown goes through Prettier, which re-wraps the prose when
+a changed line is too long, except in forks. Other web and data files go through
+Prettier. Bash and sh scripts go through ShellCheck, which only reports. A
+project's own config wins over the defaults. Exits with 2 when the linter finds
+problems or a tool is missing, so the agent fixes them.
 """
 
 from __future__ import annotations
@@ -42,7 +42,6 @@ LINE_WIDTH = 80
 ZERO_WIDTH = "\u200d\ufe0e\ufe0f"
 # A project's Prettier config wins over these.
 MARKDOWN_OPTIONS = (
-    "--prose-wrap=always",
     f"--print-width={LINE_WIDTH}",
     "--embedded-language-formatting=off",
     "--config-precedence=prefer-file",
@@ -225,10 +224,11 @@ def long_lines(path: str) -> str | None:
 
 
 def lint_markdown(path: str) -> str | None:
-    """Re-wraps the prose, then reports what stayed long. Forks are left alone."""
+    """Re-wraps the prose only when a changed line is too long. Skips forks."""
     if is_fork(os.path.dirname(os.path.abspath(path))):
         return None
-    formatted = lint_prettier(path, MARKDOWN_OPTIONS)
+    wrap = "always" if long_lines(path) else "preserve"
+    formatted = lint_prettier(path, (f"--prose-wrap={wrap}", *MARKDOWN_OPTIONS))
     return "\n".join(filter(None, (formatted, long_lines(path)))) or None
 
 
