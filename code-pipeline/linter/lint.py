@@ -6,7 +6,8 @@ the current directory, none in a fork), or as a PostToolUse hook (payload on
 stdin). With --check first, nothing is rewritten: a file that needs formatting
 is reported as a problem.
 Python goes through Ruff (format, then check) and Pyright (strict). JS and TS
-go through ESLint. Other web and data files go through Prettier. Bash and sh
+go through ESLint. Markdown goes through Prettier with its prose re-wrapped,
+except in forks. Other web and data files go through Prettier. Bash and sh
 scripts go through ShellCheck, which only reports. A project's own config
 wins over the defaults. Exits with 2 when the linter finds problems or a tool
 is missing, so the agent fixes them.
@@ -16,9 +17,11 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+import unicodedata
 from typing import Any, cast
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -34,6 +37,16 @@ PRETTIER = {
     ".yml",
     ".yaml",
 }
+LINE_WIDTH = 80
+# Zero width joiner and variation selectors.
+ZERO_WIDTH = "\u200d\ufe0e\ufe0f"
+# A project's Prettier config wins over these.
+MARKDOWN_OPTIONS = (
+    "--prose-wrap=always",
+    f"--print-width={LINE_WIDTH}",
+    "--embedded-language-formatting=off",
+    "--config-precedence=prefer-file",
+)
 RUFF_FILES = ("ruff.toml", ".ruff.toml")
 PYRIGHT_FILES = ("pyrightconfig.json",)
 ESLINT_FILES = (
@@ -91,8 +104,12 @@ def runner(tool: str) -> list[str] | None:
         return ["uvx", "ruff"]
     if tool == "pyright" and shutil.which("uvx"):
         return ["uvx", "pyright"]
-    if tool == "prettier" and shutil.which("npx"):
-        return ["npx", "--yes", "prettier"]
+    if tool == "prettier":
+        local = os.path.join(HERE, "node_modules", ".bin", "prettier")
+        if os.path.isfile(local):
+            return [local]
+        if shutil.which("npx"):
+            return ["npx", "--yes", "prettier"]
     return None
 
 
@@ -149,14 +166,70 @@ def run_pyright(path: str) -> str | None:
     return None
 
 
-def lint_prettier(path: str) -> str | None:
+def lint_prettier(path: str, options: tuple[str, ...] = ()) -> str | None:
     prettier = runner("prettier")
     if not prettier:
         return "Prettier is missing: install Node, then `npm i -g prettier`."
-    result = run(prettier + ["--check" if check_only else "--write", path])
+    mode = "--check" if check_only else "--write"
+    result = run(prettier + [mode, *options, path])
     if result.returncode:
         return (result.stderr or result.stdout).strip()
     return None
+
+
+def is_fork(folder: str) -> bool:
+    return "upstream" in run(["git", "remote"], cwd=folder).stdout.split()
+
+
+def width(line: str) -> int:
+    """Columns a line takes: wide characters and emoji take two."""
+    total = 0
+    for char in line:
+        if unicodedata.combining(char) or char in ZERO_WIDTH:
+            continue
+        total += 2 if unicodedata.east_asian_width(char) in ("W", "F") else 1
+    return total
+
+
+def changed_lines(path: str) -> set[int] | None:
+    """Line numbers changed against HEAD, or None when every line is new."""
+    folder, name = os.path.split(os.path.abspath(path))
+    if run(["git", "ls-files", "--error-unmatch", name], cwd=folder).returncode:
+        return None
+    diff = run(["git", "diff", "-U0", "HEAD", "--", name], cwd=folder).stdout
+    lines: set[int] = set()
+    for start, count in re.findall(r"^@@ .*\+(\d+)(?:,(\d+))? @@", diff, re.M):
+        lines.update(range(int(start), int(start) + int(count or 1)))
+    return lines
+
+
+def long_lines(path: str) -> str | None:
+    """Changed lines the formatter cannot wrap, such as code blocks."""
+    with open(path, encoding="utf-8") as handle:
+        lines = handle.read().splitlines()
+    first = 0
+    if lines[:1] == ["---"] and "---" in lines[1:]:
+        first = lines.index("---", 1) + 1
+    changed = changed_lines(path)
+    found: list[str] = []
+    for number, line in enumerate(lines[first:], start=first + 1):
+        if changed is not None and number not in changed:
+            continue
+        text = line.strip()
+        if text.startswith("|") or " " not in text or width(line) <= LINE_WIDTH:
+            continue
+        found.append(f"  line {number} ({width(line)} cols)")
+    if not found:
+        return None
+    return f"Changed lines over {LINE_WIDTH} columns:\n" + "\n".join(found)
+
+
+def lint_markdown(path: str) -> str | None:
+    """Re-wraps the prose, then reports what stayed long. Forks are left alone."""
+    if is_fork(os.path.dirname(os.path.abspath(path))):
+        return None
+    formatted = lint_prettier(path, MARKDOWN_OPTIONS)
+    return "\n".join(filter(None, (formatted, long_lines(path)))) or None
 
 
 def lint_eslint(path: str) -> str | None:
@@ -224,14 +297,15 @@ def lint(path: str) -> str | None:
         return lint_eslint(path)
     if is_shell(path):
         return lint_shell(path)
+    if ext == ".md":
+        return lint_markdown(path)
     if ext in PRETTIER:
         return lint_prettier(path)
     return None
 
 
 def tracked_files() -> list[str]:
-    remotes = run(["git", "remote"]).stdout.split()
-    if "upstream" in remotes:
+    if is_fork(os.getcwd()):
         return []
     top = run(["git", "rev-parse", "--show-toplevel"]).stdout.strip()
     files = run(["git", "-C", top, "ls-files"]).stdout.splitlines()
