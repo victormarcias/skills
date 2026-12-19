@@ -40,29 +40,34 @@ task go together, and a file that holds two tasks is split with `git add -p`.
    history ("Adds back and front tests.", "Improves Bash Scripts styles."); if
    the repo has no commits yet, use that same style. If the user dictated a
    message, use theirs word for word.
-5. `git commit -m "<message>"`. If the user asks to amend ("/commit amend"),
-   run `git commit --amend` on the last commit with the same staging rules: keep
-   its message unless they give a new one, and say so first if that commit is
+5. `git commit -m "<message>"`. If the user asks to amend ("/commit amend"), run
+   `git commit --amend` on the last commit with the same staging rules: keep its
+   message unless they give a new one, and say so first if that commit is
    already on the remote, since the user would have to force-push. Any other git
    operation the user asks for in the `/commit` request (a different branch,
    `--no-verify`, a reset of the commit, …) is fine: do what they said, nothing
    more. If a hook fails, show its output and stop.
 6. **Push only with the `push` parameter** (`/commit push`, or "push" anywhere
-   in that same request). With it, after every commit is made, run `git push`
-   on the current branch right away, without asking: the parameter is the
-   permission. Never push with `--force` and never push tags or other
-   branches; if the branch has no upstream, push with `-u origin <branch>`. If
-   the push is rejected, show the output and stop. Without the parameter, never
-   push and never ask about pushing, not even after a commit and not even if
-   asked to "finish" the work.
-7. **All repos only with the `all` parameter** (`/commit all`): run steps
-   1 to 6 in every git repo under `$PROJECTS_ROOT` with changes in its
-   working tree, one repo at a time, skipping clean repos. With `push` too,
-   each repo is pushed before moving on to the next.
-   If `$PROJECTS_ROOT` is empty, stop and ask the user to export it in
-   `~/.zshenv` as the folder that holds the repos.
+   in that same request). With it, after every commit is made, run `git push` on
+   the current branch right away, without asking: the parameter is the
+   permission. Never push with `--force` and never push tags or other branches;
+   if the branch has no upstream, push with `-u origin <branch>`. If the push is
+   rejected, show the output and stop. Without the parameter, never push and
+   never ask about pushing, not even after a commit and not even if asked to
+   "finish" the work.
+7. **All repos only with the `all` parameter** (`/commit all`): run steps 1 to 6
+   in every git repo under `$PROJECTS_ROOT` with changes in its working tree,
+   one repo at a time, skipping clean repos. With `push` too, each repo is
+   pushed before moving on to the next. If `$PROJECTS_ROOT` is empty, stop and
+   ask the user to export it in `~/.zshenv` as the folder that holds the repos.
 8. **Report** in this shape, in the chat's language, and nothing else: one line
-   saying it was committed on `<branch>` of `<repo>`, then one bullet per commit
-   with its **Hash** (short) and **Message**, and a last bullet, **Push** (yes,
-   with the `old..new` range, or no). If related changes were left uncommitted
-   (in this or another repo), add one closing line naming those files.
+   saying it was committed on `<branch>` of `<repo>`, then one block per commit,
+   and a **Push** line (yes, with the `old..new` range, or no). If related
+   changes were left uncommitted (in this or another repo), add one closing line
+   naming those files.
+   - A block starts with the commit's **Hash** (short) and **Message**, then
+     lists every file of that commit (`git show --stat <hash>`), each marked as
+     added, modified, renamed or deleted.
+   - Under each file goes a `diff` fenced block with its most relevant changed
+     lines, taken from `git show <hash>`: at most 6 lines, each at most 80
+     columns. A binary, generated or deleted file gets no block.
