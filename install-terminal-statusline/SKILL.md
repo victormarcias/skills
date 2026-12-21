@@ -1,6 +1,6 @@
 ---
 name: install-terminal-statusline
-description: Install the agent status line that shows project, git status, model, a context bar with a red marker at 100K tokens, and tokens used in the terminal. Writes ~/.claude/statusline.sh and registers it in ~/.claude/settings.json. Use when the user asks to install, restore or fix the terminal status line, or sees no tokens in the terminal.
+description: Install the agent status line that shows project, git status, model, a traffic-light context bar with its percentage, and tokens used in the terminal. Writes ~/.claude/statusline.sh and registers it in ~/.claude/settings.json. Use when the user asks to install, restore or fix the terminal status line, or sees no tokens in the terminal.
 model: haiku
 metadata:
   author: Victor Marcias
@@ -12,31 +12,31 @@ Writes the status line script and registers it in the user settings. The whole
 script is in this file: nothing is copied from anywhere else.
 
 1. **Write the script.** Create `~/.claude/statusline.sh` with exactly the
-   content below and make it executable (`chmod +x`). If the file already
-   exists and differs, show a short diff and ask once before overwriting. If it
-   is a symlink, remove the link first and write a regular file.
+   content below and make it executable (`chmod +x`). If the file already exists
+   and differs, show a short diff and ask once before overwriting. If it is a
+   symlink, remove the link first and write a regular file.
 2. **Register it.** In `~/.claude/settings.json` set `statusLine` to
-   `{"type": "command", "command": "~/.claude/statusline.sh"}`. Merge with
-   `jq` and keep every other key. If the file doesn't exist, create it with
-   only that key. If `statusLine` already has that value, change nothing.
+   `{"type": "command", "command": "~/.claude/statusline.sh"}`. Merge with `jq`
+   and keep every other key. If the file doesn't exist, create it with only that
+   key. If `statusLine` already has that value, change nothing.
 3. **Check it.** Run the script with this sample input and show the output:
    `{"workspace":{"project_dir":"/a/b/demo"},"model":{"display_name":"M"},`
    `"context_window":{"total_input_tokens":1500,"total_output_tokens":20,`
-   `"context_window_size":200000}}`
-   It must print
-   `demo · M · ░░░░░░░░░░▼░░░░░░░░░░ ↑1.5k ↓20`, with demo in white, ↑1.5k in
-   cyan, ↓20 in orange and the ▼ in red (no git segment, since the
+   `"context_window_size":200000}}` It must print
+   `demo · M · ░░░░░░░░░░░░░░░░░░░░ 0% · ↑1.5k ↓20`, with demo in white, the bar
+   and 0% in green, ↑1.5k in cyan and ↓20 in orange (no git segment, since the
    sample folder is not a repo). If `jq` is missing, say so and stop.
 4. **Report** in one line whether the script and the setting were created,
    updated or already in place. The status line shows up in the next session.
 
 Inside a git repo, the line also shows the branch and the counts of staged
-(`+`), modified (`~`) and untracked (`?`) files, plus `⇡`/`⇣` for commits
-ahead of or behind the remote.
+(`+`), modified (`~`) and untracked (`?`) files, plus `⇡`/`⇣` for commits ahead
+of or behind the remote.
 
-The bar spans the whole context window. The red ▼ marks 100K tokens, where
-the quality of the answers starts to drop, and the part of the bar past it
-turns red.
+The bar spans the whole context window, with the percentage used beside it. Both
+are green, then yellow (the dumb zone) from 40% of the window or 100K tokens,
+and red (context rot) from 60% or 300K, whichever comes first. The thresholds
+are rules of thumb.
 
 `↑` is the input of the current call, the context the bar measures. `↓` is the
 output generated in the whole session, summed from the transcript.
@@ -83,8 +83,9 @@ then
   [ "$untracked" -gt 0 ] && git_seg+=" ${yellow}?$untracked${reset}"
 fi
 
-width=20          # cells in the bar
-dumb_zone=100000  # tokens where the red arrow sits
+width=20  # cells in the bar
+dumb_pct=40  dumb_cap=100000  # yellow: percent or tokens, the first hit
+rot_pct=60   rot_cap=300000   # red: percent or tokens, the first hit
 red=$'\033[31m'
 white=$'\033[97m'
 green=$'\033[32m'
@@ -102,20 +103,25 @@ fmt() {
   }'
 }
 
-# Filled cells up to the used tokens, red past the arrow, arrow at 100K.
-marker=$(( dumb_zone * width / size ))
+# Traffic light: the bar and its percentage take the current level's color.
+pct=$(( tokens_in * 100 / size ))
+dumb=$(( size * dumb_pct / 100 ))
+[ "$dumb" -gt "$dumb_cap" ] && dumb=$dumb_cap
+rot=$(( size * rot_pct / 100 ))
+[ "$rot" -gt "$rot_cap" ] && rot=$rot_cap
+if [ "$tokens_in" -ge "$rot" ]; then
+  level=$red
+elif [ "$tokens_in" -ge "$dumb" ]; then
+  level=$yellow
+else
+  level=$green
+fi
 filled=$(( tokens_in * width / size ))
-bar=""
+bar=$level
 for (( i = 0; i < width; i++ )); do
-  [ "$i" -eq "$marker" ] && bar+="${red}▼${reset}"
-  if [ "$i" -ge "$filled" ]; then
-    bar+="░"
-  elif [ "$i" -ge "$marker" ]; then
-    bar+="${red}█${reset}"
-  else
-    bar+="█"
-  fi
+  if [ "$i" -lt "$filled" ]; then bar+="█"; else bar+="░"; fi
 done
+bar+=" $pct%$reset"
 
 # ↓ is the output of every call in the session, summed from the transcript
 # (the agent only sends the last call's). Without a transcript it keeps that.
@@ -138,6 +144,6 @@ if [ -n "$cost" ]; then
 fi
 
 echo "${white}${project}${reset}$git_seg · $model · $bar" \
-  "${cyan}↑$(fmt "$tokens_in")${reset}" \
+  "· ${cyan}↑$(fmt "$tokens_in")${reset}" \
   "${orange}↓$(fmt "$tokens_out")${reset}$cost_seg"
 ```
