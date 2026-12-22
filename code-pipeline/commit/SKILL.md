@@ -65,9 +65,12 @@ task go together, and a file that holds two tasks is split with `git add -p`.
    and a **Push** line (yes, with the `old..new` range, or no). If related
    changes were left uncommitted (in this or another repo), add one closing line
    naming those files.
-   - A block starts with the commit's **Hash** (short) and **Message**, then
-     lists every file of that commit (`git show --stat <hash>`), each marked as
-     added, modified, renamed or deleted.
+   - A block starts with the commit on its own line,
+     `🟣 **<hash>** · <message>`: the short hash in bold, the message in plain
+     text, and no heading or code span.
+   - Then it lists every file of that commit (`git show --stat <hash>`), one
+     per line, as `📄`, the path in a code span, and added, modified, renamed or
+     deleted. Only file paths go in code spans.
    - Under each file goes a `diff` fenced block with its most relevant changed
      lines, taken from `git show <hash>`: at most 6 lines, each at most 80
      columns. A binary, generated or deleted file gets no block.
