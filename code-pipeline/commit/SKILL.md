@@ -60,17 +60,17 @@ task go together, and a file that holds two tasks is split with `git add -p`.
    one repo at a time, skipping clean repos. With `push` too, each repo is
    pushed before moving on to the next. If `$PROJECTS_ROOT` is empty, stop and
    ask the user to export it in `~/.zshenv` as the folder that holds the repos.
-8. **Report** in this shape, in the chat's language, and nothing else: one line
-   saying it was committed on `<branch>` of `<repo>`, then one block per commit,
-   and a **Push** line (yes, with the `old..new` range, or no). If related
-   changes were left uncommitted (in this or another repo), add one closing line
-   naming those files.
-   - A block starts with the commit on its own line,
-     `🟣 **<hash>** · <message>`: the short hash in bold, the message in plain
-     text, and no heading or code span.
+8. **Report** in this shape, in the chat's language, and nothing else: for each
+   repo, one line saying it was committed on `<branch>` of `<repo>`, then one
+   block per commit, and a **Push** line (yes, with the old..new range, or no).
+   If related changes were left uncommitted (in this or another repo), add one
+   closing line naming those files. Only repos, branches and commit hashes go in
+   code spans, which gives them their own color. No emojis.
+   - A block starts with the commit on its own line: the short hash in a code
+     span, then `·` and the message in plain text, with no bold and no heading.
    - Then it lists every file of that commit (`git show --stat <hash>`), one
-     per line, as `📄`, the path in a code span, and added, modified, renamed or
-     deleted. Only file paths go in code spans.
+     per line: the path in bold, with any Markdown character in it escaped, and
+     added, modified, renamed or deleted.
    - Under each file goes a `diff` fenced block with its most relevant changed
      lines, taken from `git show <hash>`: at most 6 lines, each at most 80
      columns. A binary, generated or deleted file gets no block.
