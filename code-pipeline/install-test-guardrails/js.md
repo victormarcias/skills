@@ -15,9 +15,17 @@
   where it is.
 - **PR check:** `.github/workflows/mutation.yml` on `pull_request`, with
   `contents: read`: checkout, setup Node, `npm ci`, `npm run test:mutation`.
-- **Hook command:** `npm run lint:tests && npm test`. Add
-  `git config core.hooksPath tests/hooks || true` to the `prepare` script, so
-  clones get the hook.
+- **Hook command:** `npm run lint:tests && npm test`. Give clones the hook with
+  this `prepare` script, which fails when Git can't set it and does nothing
+  outside a repo:
+
+  ```bash
+  if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    git config core.hooksPath tests/hooks
+  fi
+  ```
+
+  In `package.json` it goes on one line.
 
 ## Sources the tools can't read
 
