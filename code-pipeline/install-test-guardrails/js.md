@@ -21,8 +21,21 @@
 
 ## Sources the tools can't read
 
-Mutation tools skip unknown extensions. Have a mutation script in `tests/`
-copy the sources to a temporary directory with a `.js` extension and run there.
+Mutation tools and linters skip unknown extensions. When the platform also
+accepts `.js` (Apps Script runs `.js` and `.gs` alike), rename the sources as a
+prerequisite, together with every ignore file, script and doc that names them,
+and leave vendored libraries as they are. Otherwise have a mutation script in
+`tests/` copy the sources to a temporary directory with a `.js` extension and
+run there.
+
+Scripts that share one global scope, with no imports or exports, load through a
+Vite plugin in `tests/`: it appends to each source an `export` of its top-level
+declarations and assigns them to `globalThis`. Skip the names starting with
+`stry`, which Stryker injects. Platform services are stubbed with
+`vi.stubGlobal`.
+
+In Stryker's `ignorePatterns`, list each excluded path. A catch-all with
+negated exceptions can leave the sandbox without sources.
 
 Code evaluated with `node:vm` needs `process: { env: process.env }` in its
 context, and the `command` runner, for mutants to activate.
