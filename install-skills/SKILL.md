@@ -13,10 +13,15 @@ personal skills directory the agent loads in every project. Each entry is a
 symlink to the skill's folder in the repo, so a change to the repo is live
 without installing again.
 
+With names (`/install-skills <name>...`), it links only those: each name is a
+group folder, which stands for all of its skills, or a single skill.
+
 1. **Source is the current directory.** A skill is any folder in it that has
    a `SKILL.md`, or one inside a group folder one level down (such as
    `code-pipeline/`). The link is named after the skill's own folder. If the
-   current directory has none, say so and stop.
+   current directory has none, say so and stop. With names, keep only the
+   skills they match. If a name matches nothing, list the groups and skills
+   that exist and stop, linking nothing.
 2. **Warn before replacing, once.** Make a single list of the skills that
    already exist in `~/.claude/skills/` as a real folder or as a symlink
    pointing somewhere else, and show it in one message, saying that linking
@@ -35,7 +40,8 @@ without installing again.
    anything else in `~/.claude/skills/` stays as it is.
 4. **Clean up dead links.** A symlink in `~/.claude/skills/` that points into
    the current directory but whose target no longer exists belonged to a
-   removed skill: remove it with `rm`.
+   removed skill: remove it with `rm`. This covers the whole current
+   directory, with or without names.
 5. **Report** one line per skill (linked, replaced, already linked or
    removed). Say to run `/reload-skills` so the current session picks new
    skills up; new sessions load them on their own.

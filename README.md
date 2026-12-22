@@ -15,7 +15,7 @@ Victor's own agent skills.
 | [demo-screenshots](documentation/demo-screenshots/) | `/demo-screenshots`: takes one screenshot per feature of the repo's `demo/` with headless Chrome, retaking the ones the README already shows. |
 | [install-firebase](code-pipeline/install-firebase/) | `/install-firebase`: sets up a new Firebase project for the current repo, with a script you run that installs, sets secrets and deploys. |
 | [install-pr-agent](code-pipeline/install-pr-agent/) | `/install-pr-agent`: adds the PR Agent workflow to the current repo, so every pull request gets a review from PR-Agent. |
-| [install-skills](install-skills/) | `/install-skills`: symlinks every skill of the folder you are in into `~/.claude/skills/` so they load in any project. |
+| [install-skills](install-skills/) | `/install-skills`: symlinks every skill of the folder you are in into `~/.claude/skills/` so they load in any project; with names, links only those groups or skills. |
 | [install-sponsor](install-sponsor/) | `/install-sponsor`: adds `.github/FUNDING.yml` to the current repo, so GitHub shows the Sponsor button with GitHub Sponsors and Cafecito. |
 | [install-terminal-statusline](install-terminal-statusline/) | `/install-terminal-statusline`: writes the status line script and registers it in `~/.claude/settings.json`, so the terminal shows project, model and tokens. |
 | [install-test-guardrails](code-pipeline/install-test-guardrails/) | `/install-test-guardrails`: guards the current repo against weak tests with a local pre-commit hook, mutation testing and an on-demand second opinion, asking about each incompatibility. |
