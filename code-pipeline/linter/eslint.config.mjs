@@ -1,6 +1,7 @@
 // Default ESLint settings, used when the project has no ESLint config.
 import js from "@eslint/js";
 import stylistic from "@stylistic/eslint-plugin";
+import noUnsanitized from "eslint-plugin-no-unsanitized";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
@@ -33,6 +34,19 @@ const style = [
   },
 ];
 
+// HTML written to the page is a literal or goes through one of these.
+const sanitizers = {
+  escape: { methods: ["escapeHtml", "DOMPurify.sanitize"] },
+};
+
+const safeHtml = {
+  plugins: { "no-unsanitized": noUnsanitized },
+  rules: {
+    "no-unsanitized/property": ["error", sanitizers],
+    "no-unsanitized/method": ["error", sanitizers],
+  },
+};
+
 // Apps Script shares one global scope across files and adds its own services.
 const appsScript = {
   languageOptions: { sourceType: "script" },
@@ -47,6 +61,7 @@ export default [
   ...tseslint.configs.recommended,
   // Reported by the typescript-eslint rule, on JS files too.
   { rules: { "no-unused-vars": "off" } },
+  safeHtml,
   {
     languageOptions: {
       globals: {

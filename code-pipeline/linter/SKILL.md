@@ -14,7 +14,8 @@ instead, and does nothing in a fork:
 
 - Python (`.py`, `.pyi`): Ruff, `format` then `check`, 88 columns, then Pyright
   in strict mode for types.
-- JS, TS: ESLint, recommended and style rules, 80 columns.
+- JS, TS: ESLint, recommended and style rules, 80 columns. HTML written to the
+  page must be a literal or go through `escapeHtml` or `DOMPurify.sanitize`.
 - Markdown: Prettier. Line breaks are kept and code blocks are left as written.
   Changed lines over 80 columns are reported. Skipped in a fork.
 - JSON, CSS, HTML, YAML: Prettier, 80 columns.
