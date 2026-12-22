@@ -15,10 +15,8 @@ instead, and does nothing in a fork:
 - Python (`.py`, `.pyi`): Ruff, `format` then `check`, 88 columns, then Pyright
   in strict mode for types.
 - JS, TS: ESLint, recommended and style rules, 80 columns.
-- Markdown: Prettier. Prose is re-wrapped at 80 columns only when a changed line
-  is longer; otherwise line breaks are kept. Code blocks are left as written.
-  Skipped in a fork. Changed lines that stay over 80 columns, as in code blocks,
-  are reported.
+- Markdown: Prettier. Line breaks are kept and code blocks are left as written.
+  Changed lines over 80 columns are reported. Skipped in a fork.
 - JSON, CSS, HTML, YAML: Prettier, 80 columns.
 - Bash and sh (`.sh`, `.bash`, or the shebang): ShellCheck, which reports and
   rewrites nothing. zsh is not covered.
