@@ -11,15 +11,15 @@ metadata:
 The barrier has three gates. The user decides at each one; the agent never
 lowers one on its own.
 
-| Gate           | When                                    | Checks                                |
-| -------------- | --------------------------------------- | ------------------------------------- |
-| Hook           | every commit, local, no AI              | `lint --check`, test linter and tests |
-| Second opinion | on demand, before a commit              | `/second-opinion`                     |
-| Mutation       | every pull request, and local on demand | score above the floor                 |
+| Gate           | When                                | Checks                                |
+| -------------- | ----------------------------------- | ------------------------------------- |
+| Commit hook    | every commit, local, no AI          | `lint --check`, test linter and tests |
+| Second opinion | on demand, before a commit          | `/second-opinion`                     |
+| Mutation       | every push, local, and pull request | score above the floor                 |
 
 Run from the repo's root. Leave everything uncommitted.
 
-Tests, fixtures, the hook, test tool config and any script this install writes
+Tests, fixtures, the hooks, test tool config and any script this install writes
 go in `tests/`. Only files a tool requires elsewhere stay out: workflows,
 package manifests, config shared with application code, and `AGENTS.md`.
 
@@ -78,7 +78,9 @@ config, so once set it also runs on branches that lack the tests.
 4. **Mutation floor.** Add one local command that runs mutation testing, the
    same one the pull request check runs. Run it once, show the score per file,
    ask for the floor (recommended: the current score, rounded down) and make the
-   command fail below it.
+   command fail below it. Copy [pre-push](pre-push) to `tests/hooks/pre-push`,
+   fill its paths (an extended regex of the code, the tests and the package
+   manifests) and that command, and make it executable.
 5. **Second opinion.** Run `/second-opinion` to install its command, unless the
    user declined external review.
 
@@ -86,7 +88,9 @@ config, so once set it also runs on branches that lack the tests.
 
 The hook counts only once seen failing. Stage a temporary test file that is
 skipped and has no assertion, run the hook and confirm it fails; unstage and
-delete the file and confirm it passes. If the second opinion was installed, run
+delete the file and confirm it passes. Prove the push hook the same way in a
+scratch clone with a local remote: a commit that weakens a test is blocked. If
+the second opinion was installed, run
 `second-opinion --dry-run` and show the list of files it would send.
 
 ## Report
@@ -94,4 +98,4 @@ delete the file and confirm it passes. If the second opinion was installed, run
 One line per gate: working, skipped or pending, with the command to run mutation
 testing locally. Then what only the user can do: set secrets, push, and require
 the checks on the protected branch if the repo's plan allows it. State that
-`--no-verify` skips the hook.
+`--no-verify` skips the hooks.

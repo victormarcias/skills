@@ -2,7 +2,7 @@
 
 `/install-test-guardrails` guards a JavaScript / TypeScript or Python repo
 against weak tests: a local test linter and the tests on every commit, with no
-AI, mutation testing on every pull request and on demand locally, and a
+AI, mutation testing on every push and pull request, and a
 `/second-opinion` command. It asks about each incompatibility before touching
 anything.
 
