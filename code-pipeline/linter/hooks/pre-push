@@ -1,0 +1,71 @@
+#!/bin/sh
+# Blocks the push when the linter finds problems in the files of the outgoing
+# commits, or when the repo's run-tests.sh fails. Shared by every repo that has
+# no core.hooksPath of its own. Skips forks and the repos where
+# `git config lint.hook` is false.
+
+# GUI Git clients start with a short PATH
+PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
+lint=$(cd "$(dirname "$0")/.." && pwd -P)/lint.py || exit 1
+remote=$1
+[ "$(git config --type=bool lint.hook)" = false ] && exit 0
+git remote | grep -qx upstream && exit 0
+
+root=$(git rev-parse --show-toplevel) || exit 1
+git_dir=$(git rev-parse --absolute-git-dir) || exit 1
+cd "$root" || exit 1
+work=$(mktemp -d) || exit 1
+trap 'rm -rf "$work"' EXIT
+
+# Checks one outgoing commit, on a copy of its files
+check() {
+  commit=$1
+  copy=$work/$commit
+  [ -d "$copy" ] && return 0
+  [ -n "$(git rev-list -n 1 "$commit" --not --remotes="$remote")" ] || return 0
+
+  mkdir "$copy" || return 1
+  git log -z --format= --name-only --diff-filter=ACMR \
+    "$commit" --not --remotes="$remote" >"$work/list" || return 1
+  GIT_INDEX_FILE=$work/index git read-tree "$commit" || return 1
+  GIT_INDEX_FILE=$work/index git checkout-index -a --prefix="$copy/" || return 1
+  for deps in node_modules .venv; do
+    [ -d "$root/$deps" ] && ln -s "$root/$deps" "$copy/$deps"
+  done
+
+  if [ -s "$work/list" ]; then
+    (
+      export GIT_DIR="$git_dir" GIT_WORK_TREE="$copy"
+      export GIT_INDEX_FILE="$work/index"
+      cd "$copy" && sort -zu "$work/list" | xargs -0 "$lint" --check
+    ) || {
+      echo "Push blocked by the linter: run /linter on these files." >&2
+      return 1
+    }
+  fi
+
+  # A clean checkout of the same commit also has the ignored files some tests
+  # read; otherwise the tests run on the copy
+  tests=$copy
+  if [ "$(git rev-parse HEAD)" = "$commit" ] &&
+    [ -z "$(git status --porcelain)" ]; then
+    tests=$root
+  fi
+  [ -x "$tests/run-tests.sh" ] || return 0
+  (
+    # Git commands run by the tests must not reach this repo
+    for var in $(git rev-parse --local-env-vars); do
+      unset "$var"
+    done
+    cd "$tests" && ./run-tests.sh </dev/null
+  ) || {
+    echo "Push blocked: the tests fail." >&2
+    return 1
+  }
+}
+
+while read -r _ commit _; do
+  case $commit in
+    *[!0]*) check "$(git rev-parse "$commit^{commit}")" || exit 1 ;;
+  esac
+done

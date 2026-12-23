@@ -1,0 +1,35 @@
+#!/bin/sh
+# Blocks the commit when the linter finds problems in the staged content.
+# Shared by every repo that has no core.hooksPath of its own. Skips forks and
+# the repos where `git config lint.hook` is false.
+
+# GUI Git clients start with a short PATH
+PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
+lint=$(cd "$(dirname "$0")/.." && pwd -P)/lint.py || exit 1
+[ "$(git config --type=bool lint.hook)" = false ] && exit 0
+git remote | grep -qx upstream && exit 0
+
+root=$(git rev-parse --show-toplevel) || exit 1
+git_dir=$(git rev-parse --absolute-git-dir) || exit 1
+index=$(git rev-parse --path-format=absolute --git-path index) || exit 1
+cd "$root" || exit 1
+
+staged=$(mktemp -d) || exit 1
+list=$(mktemp) || exit 1
+index_copy=$(mktemp) || exit 1
+trap 'rm -rf "$staged" "$list" "$index_copy"' EXIT
+git diff --cached -z --name-only --diff-filter=ACMR >"$list" || exit 1
+[ -s "$list" ] || exit 0
+git checkout-index -a --prefix="$staged/" || exit 1
+for deps in node_modules .venv; do
+  [ -d "$root/$deps" ] && ln -s "$root/$deps" "$staged/$deps"
+done
+
+# The linter compares the staged copy with HEAD to tell which lines changed.
+# It works on a copy of the index, so the real one is never written.
+cp "$index" "$index_copy" || exit 1
+export GIT_DIR="$git_dir" GIT_WORK_TREE="$staged" GIT_INDEX_FILE="$index_copy"
+cd "$staged" || exit 1
+xargs -0 "$lint" --check <"$list" && exit 0
+echo "Commit blocked by the linter: run /linter on these files." >&2
+exit 1

@@ -10,7 +10,8 @@ this folder.
 With `all` it covers every tracked file of the repo, to lint existing code in
 one pass.
 
-The same [lint.py](lint.py) runs as a `PostToolUse` hook after every file the
-agent writes. It rewrites files in place and never commits. With `--check` it
-rewrites nothing and fails on unformatted files, for a pre-commit hook.
-Instructions: [SKILL.md](SKILL.md).
+The same [lint.py](lint.py) runs in three global hooks. After every file the
+agent writes, it fixes the file in place. On every Git commit, the
+[pre-commit](hooks/pre-commit) blocks on a problem. On every push, the
+[pre-push](hooks/pre-push) checks the outgoing commits and runs the repo's
+`run-tests.sh`. It never commits. Instructions: [SKILL.md](SKILL.md).

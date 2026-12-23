@@ -67,8 +67,27 @@ mkdir -p ~/.local/bin
 ln -sf ~/.claude/skills/linter/lint.py ~/.local/bin/lint
 ```
 
-## Hook
+## Hooks
 
-`lint.py` also runs as a global `PostToolUse` hook on `Write|Edit|MultiEdit` in
-`~/.claude/settings.json`, so every file the agent writes is formatted and its
-lint problems come back to the agent right away.
+There are three global hooks, one for the agent and two for Git:
+
+- **Agent, on every edit:** `lint.py` runs as a `PostToolUse` hook on
+  `Write|Edit|MultiEdit` in `~/.claude/settings.json`. It formats the file and
+  returns its lint problems to the agent.
+- **Git, on every commit:** [hooks/pre-commit](hooks/pre-commit) runs
+  `lint.py --check` on the staged files and blocks the commit on a problem. It
+  covers every repo under `$PROJECTS_ROOT` except forks.
+- **Git, on every push:** [hooks/pre-push](hooks/pre-push) lints the files of
+  the outgoing commits, so a commit made with `--no-verify` is caught, then runs
+  the repo's `run-tests.sh` when there is one. A failure blocks the push.
+
+Turn on the Git hooks once per machine, by pointing `core.hooksPath` to the
+`hooks` folder in a config file included for that folder only:
+
+```bash
+git config --file <config file> core.hooksPath "~/.claude/skills/linter/hooks"
+git config --global "includeIf.gitdir:$PROJECTS_ROOT/.path" <config file>
+```
+
+A repo with its own `core.hooksPath` uses only its own hooks, which have to call
+`lint --check`. To leave a repo out: `git config lint.hook false`.
