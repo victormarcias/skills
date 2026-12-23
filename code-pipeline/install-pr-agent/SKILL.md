@@ -21,9 +21,10 @@ version in its comment with those of a newer release.
    diff and ask once before overwriting.
 3. **Check the secret.** Run `gh secret list` and look for
    `DEEPSEEK_API_KEY`. Never read, ask for or handle the key itself. If it
-   is missing, tell the user to run `! gh secret set DEEPSEEK_API_KEY`,
-   which prompts for the value. Personal accounts have no shared secrets,
-   so every repo needs its own.
+   is missing, set it the way the user's rules say. With no such rule, tell
+   the user to run `! gh secret set DEEPSEEK_API_KEY`, which prompts for the
+   value. Personal accounts have no shared secrets, so every repo needs its
+   own.
 4. **Leave it uncommitted.** The workflow starts running once it is pushed
    and a pull request is opened or updated.
 
