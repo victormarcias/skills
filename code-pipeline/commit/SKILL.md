@@ -60,17 +60,12 @@ task go together, and a file that holds two tasks is split with `git add -p`.
    one repo at a time, skipping clean repos. With `push` too, each repo is
    pushed before moving on to the next. If `$PROJECTS_ROOT` is empty, stop and
    ask the user to export it in `~/.zshenv` as the folder that holds the repos.
-8. **Report** in this shape, in the chat's language, and nothing else: for each
-   repo, one line saying it was committed on `<branch>` of `<repo>`, then one
-   block per commit, and a **Push** line (yes, with the old..new range, or no).
-   If related changes were left uncommitted (in this or another repo), add one
-   closing line naming those files. Only repos, branches and commit hashes go in
-   code spans, which gives them their own color. No emojis.
-   - A block starts with the commit on its own line: the short hash in a code
-     span, then `·` and the message in plain text, with no bold and no heading.
-   - Then it lists every file of that commit (`git show --stat <hash>`), one
-     per line: the path in bold, with any Markdown character in it escaped, and
-     added, modified, renamed or deleted.
-   - Under each file goes a `diff` fenced block with its most relevant changed
-     lines, taken from `git show <hash>`: at most 6 lines, each at most 80
-     columns. A binary, generated or deleted file gets no block.
+8. **Report** in this shape, in the chat's language, and nothing else. It must
+   be readable at a glance: no diffs, no code blocks, no file lists, no emojis.
+   - One block per repo, with a blank line between blocks. Its first line has
+     the repo in bold, the branch, the number of commits and whether it was
+     pushed, separated by `·`.
+   - Under it, one bullet per commit, oldest first: the short hash in a code
+     span, then the message in plain text. Only hashes go in code spans.
+   - If related changes were left uncommitted (in this or another repo), one
+     closing line names those files.
