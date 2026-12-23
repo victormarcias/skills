@@ -39,6 +39,8 @@ PRETTIER = {
     ".yaml",
 }
 LINE_WIDTH = 80
+MINIFIED = re.compile(r"\.min\.(js|mjs|css)$")
+LINK_DEFINITION = re.compile(r"\[[^\]]+\]: \S+$")
 # Zero width joiner and variation selectors.
 ZERO_WIDTH = "\u200d\ufe0e\ufe0f"
 # A project's Prettier config wins over these.
@@ -247,6 +249,9 @@ def long_lines(path: str) -> str | None:
         text = line.strip()
         if text.startswith("|") or " " not in text or width(line) <= LINE_WIDTH:
             continue
+        # Prettier keeps a link definition on one line.
+        if LINK_DEFINITION.match(text):
+            continue
         found.append(f"  line {number} ({width(line)} cols)")
     if not found:
         return None
@@ -317,7 +322,8 @@ def lint_shell(path: str) -> str | None:
 
 
 def lint(path: str) -> str | None:
-    if not os.path.isfile(path):
+    # Minified files are built by others: nothing to fix by hand.
+    if not os.path.isfile(path) or MINIFIED.search(path):
         return None
     ext = os.path.splitext(path)[1]
     if ext in (".py", ".pyi"):

@@ -17,14 +17,16 @@ instead, and does nothing in a fork:
 - JS, TS: ESLint, recommended and style rules, 80 columns. HTML written to the
   page must be a literal or go through `escapeHtml` or `DOMPurify.sanitize`.
 - Markdown: Prettier. Line breaks are kept and code blocks are left as written.
-  Changed lines over 80 columns are reported. Skipped in a fork.
+  Changed lines over 80 columns are reported, except those Prettier keeps
+  whole. Skipped in a fork.
 - JSON, CSS, HTML, YAML: Prettier, 80 columns.
 - Bash and sh (`.sh`, `.bash`, or the shebang): ShellCheck, which reports and
   rewrites nothing. zsh is not covered.
 
 A project's own Ruff, Pyright, ESLint, Prettier or ShellCheck config wins over
 these defaults. A project with a Prettier config and no ESLint config keeps
-Prettier as the formatter of its JS and TS. Other files are left alone.
+Prettier as the formatter of its JS and TS. Other files, and minified ones,
+are left alone.
 
 The default ESLint packages and Prettier are installed once per machine:
 
