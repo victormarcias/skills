@@ -33,7 +33,8 @@ it does, go to step 3. If not, go to step 2.
 - The demo is self-contained: its own dependencies, build and README live
   under `<project>/demo/`. The rest of the project does not import from it.
 - Use relative asset paths, so it works under any subpath on Pages.
-- Check statically (type check, lint, build). Do not open the browser.
+- Check with type check, lint, build and one headless screenshot. Do not
+  drive a browser.
 
 ## 3. Prepare the deploy
 
