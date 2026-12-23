@@ -21,6 +21,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import unicodedata
 from typing import Any, cast
 
@@ -157,13 +158,41 @@ def run_pyright(path: str) -> str | None:
     pyright = runner("pyright")
     if not pyright:
         return "Pyright is missing: install it with `brew install pyright`."
-    config: list[str] = []
-    if not find_up(path, PYRIGHT_FILES, "[tool.pyright"):
-        config = ["--project", PYRIGHT_DEFAULTS]
-    result = run(pyright + [*config, path])
+    venv = project_python(path)
+    if find_up(path, PYRIGHT_FILES, "[tool.pyright"):
+        result = run(pyright + [*venv, path])
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            config = os.path.join(tmp, "pyrightconfig.json")
+            with open(config, "w", encoding="utf-8") as f:
+                f.write(pyright_defaults(path))
+            result = run(pyright + ["--project", config, *venv, path])
     if result.returncode:
         return result.stdout.strip()
     return None
+
+
+def project_python(path: str) -> list[str]:
+    """The --pythonpath of the nearest .venv above the file, so Pyright sees
+    the packages it installs; empty when there is none."""
+    folder = os.path.dirname(os.path.realpath(path))
+    while True:
+        interpreter = os.path.join(folder, ".venv", "bin", "python")
+        if os.path.exists(interpreter):
+            return ["--pythonpath", interpreter]
+        parent = os.path.dirname(folder)
+        if parent == folder:
+            return []
+        folder = parent
+
+
+def pyright_defaults(path: str) -> str:
+    """The default Pyright config, with the file's folder on the import path,
+    so sibling modules resolve."""
+    with open(PYRIGHT_DEFAULTS, encoding="utf-8") as f:
+        config = json.load(f)
+    config["extraPaths"] = [os.path.dirname(os.path.realpath(path))]
+    return json.dumps(config)
 
 
 def lint_prettier(path: str, options: tuple[str, ...] = ()) -> str | None:
