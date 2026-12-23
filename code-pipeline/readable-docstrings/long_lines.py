@@ -7,13 +7,15 @@ under PROJECTS_ROOT. --markdown looks only at .md files and --code at every
 other file. Checks the lines added against HEAD and every
 line of untracked text files. Skips forks (a repo with an `upstream`
 remote), clean repos, Markdown table rows, frontmatter, and lines with no
-spaces. Python files use 88 columns. Emoji and wide characters count as 2 columns. In Markdown, a
+spaces. Python files are left
+to their linter. Emoji and wide characters count as 2 columns. In Markdown, a
 changed line is also cut short when it ends before column 60 and the next
 line of its paragraph starts with a word that would fit on it. A line
 ending in a colon, and a next line starting with emphasis, mark a
 deliberate break. Prints `path:line: width` or `path:line: short`, one per
 line.
 """
+
 import os
 import re
 import subprocess
@@ -21,7 +23,6 @@ import sys
 import unicodedata
 
 LIMIT = 80
-PYTHON_LIMIT = 88
 SHORT = 60
 ONLY = None  # "markdown", "code" or None for every file
 
@@ -38,7 +39,9 @@ def width(text):
 
 def git(repo, *args):
     return subprocess.run(
-        ["git", "-C", repo, *args], capture_output=True, text=True,
+        ["git", "-C", repo, *args],
+        capture_output=True,
+        text=True,
     ).stdout
 
 
@@ -111,16 +114,17 @@ def check(repo):
     for path, lines in added_lines(repo).items():
         if (ONLY == "markdown") != path.endswith(".md") and ONLY:
             continue
+        if path.endswith((".py", ".pyi")):
+            continue
         full = os.path.join(repo, path)
         front = frontmatter_lines(full)
         short = short_lines(full) if path.endswith(".md") else set()
-        limit = PYTHON_LIMIT if path.endswith((".py", ".pyi")) else LIMIT
         for number, line in lines:
             if number in front:
                 continue
             if number in short:
                 print(f"{full}:{number}: short")
-            elif not skip(line) and width(line) > limit:
+            elif not skip(line) and width(line) > LIMIT:
                 print(f"{full}:{number}: {width(line)}")
 
 

@@ -20,9 +20,10 @@ With `all` and `$PROJECTS_ROOT` empty, stop and ask the user to export it in
    ```
 
    It prints `path:line: width` for each changed or untracked line over
-   80 columns in a file that is not Markdown. It skips forks and lines
-   with no spaces. No output means nothing to fix: say so in one line and
+   80 columns in a file that is not Markdown. It skips Python, forks and
+   lines with no spaces. No output means nothing to fix: say so in one line and
    stop.
+
 2. For each reported line, read the file around it and fix it:
    - Docstrings, doc comments and comments: re-wrap the whole block the line
      belongs to, so every line stays at or under 80 columns and the block
