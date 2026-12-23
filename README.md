@@ -8,7 +8,6 @@ Victor's own agent skills.
 | --- | --- |
 | [agnostic](agnostic/) | `/agnostic`: finds agent, model and vendor names in skills, code and docs across all repos and replaces them with neutral wording, after you approve. |
 | [ai-changelogs](ai-changelogs/) | `/ai-changelogs`: shows the last 14 days of AI updates from Anthropic, OpenAI, Gemini, DeepSeek, Qwen, Kimi, GLM, MiniMax and Mistral, read only from their official docs, in an arrow-key viewer; opened items are struck through until `clear`. |
-| [brand-name-check](brand-name-check/) | `/brand-name-check`: scores proposed brand names against their purpose: brand fit, recall, audience, eyeballing, domains and SEO, with variants and a clear winner. |
 | [breakdown](productivity/breakdown/) | `/breakdown`: splits a larger task from the conversation into ordered steps and walks through them, asking a multiple-choice question wherever a step needs a decision. |
 | [commit](code-pipeline/commit/) | `/commit`: commits the current changes on the checked-out branch with one short message and no co-author line; with `push`, also pushes, and with `all`, runs on every repo. |
 | [demo](documentation/demo/) | `/demo`: creates a self-contained demo with mocked data in the current repo, or prepares the existing one for deploy on GitHub Pages. |
