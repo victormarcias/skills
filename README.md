@@ -42,7 +42,8 @@ folder one level down, such as `code-pipeline/`:
 └── README.md   # a short summary for people skimming the repo
 ```
 
-Every skill has both files. The README summarizes; the instructions live only in `SKILL.md`. Everything here is written in English.
+Every skill has both files. The README summarizes; the instructions live only in
+`SKILL.md`. Everything here is written in English.
 
 ## How the agent picks a skill up
 
