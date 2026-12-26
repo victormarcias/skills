@@ -1,22 +1,15 @@
 # release
 
-`/release` cuts a release working on `develop`. `main` only changes through a
-PR, so it takes two runs. The first, from a clean `develop`:
+`/release` cuts a [Gitflow][gitflow] release. From a clean `develop` it creates
+`release/<tag>`, promotes the changelog's Unreleased section into a dated
+version, pushes the branch and opens its PR into `main`. After you merge it with
+a merge commit, `/release` again tags `main`, publishes the GitHub Release and
+merges `main` back into `develop`. `/release hotfix` creates `hotfix/<tag>` from
+`main` for an urgent fix; commit it there and go on with `/release`.
 
-1. promotes the changelog's `## [Unreleased]` section (Keep a Changelog
-   categories, English and the mirrored `CHANGELOG.es.md`) into a dated
-   version, working out the semver bump from which categories have content;
-2. commits that on `develop`, pushes `develop`, and opens a "Release <tag>" PR
-   into `main` whose description has a short emoji-bulleted "Highlights"
-   summary, the changelog and compare links, and no agent attribution
-   line.
+It needs a repo set up with `/install-gitflow` and `gh` signed in. Pass a bump
+or version (`/release major`, `/release 2.0.0`) to override the automatic guess.
+It never pushes to `main` or deletes branches. Instructions:
+[SKILL.md](SKILL.md).
 
-You merge the PR with "Create a merge commit" (never squash or rebase, so
-`develop` stays inside `main`) and run `/release` again: this time it tags
-`main` and publishes the GitHub Release with the same Highlights. It never
-merges,
-pushes to `main` or switches branches.
-
-It needs a GitHub remote and `gh` signed in; pass an explicit bump or
-version (`/release major`, `/release 2.0.0`) to override the automatic guess.
-Instructions: [SKILL.md](SKILL.md).
+[gitflow]: https://nvie.com/posts/a-successful-git-branching-model/
