@@ -4,9 +4,13 @@
   plus `no-focused-tests`, `no-disabled-tests` and `expect-expect` as errors,
   on test files only. Script: `lint:tests`.
 - **Coverage:** `@vitest/coverage-v8`. Script: `test:cov`.
-- **Mutation:** `@stryker-mutator/core`. Prefer the runner plugin matching the
-  test runner; the `command` runner works with any. Script: `test:mutation`.
-  The floor is `thresholds.break`.
+- **Mutation:** `@stryker-mutator/core`. Use the runner plugin matching the test
+  runner, which runs only the tests that cover each mutant. The `command` runner
+  starts every test again per mutant: only when no plugin fits. Script:
+  `test:mutation`. The floor is `thresholds.break`. Copy
+  [progress-reporter.mjs](progress-reporter.mjs) to `tests/`, name it in
+  `appendPlugins` as `./tests/progress-reporter.mjs` and add `progress-file` to
+  `reporters`.
 - **Config:** `tests/eslint.config.mjs` and `tests/stryker.config.json`.
   ESLint 10 finds its config from each linted file's folder, with `files`
   patterns relative to it; older versions need `-c`. Stryker takes the path:
@@ -45,5 +49,6 @@ declarations and assigns them to `globalThis`. Skip the names starting with
 In Stryker's `ignorePatterns`, list each excluded path. A catch-all with
 negated exceptions can leave the sandbox without sources.
 
-Code evaluated with `node:vm` needs `process: { env: process.env }` in its
-context, and the `command` runner, for mutants to activate.
+Code evaluated with `node:vm` needs `__stryker__: globalThis.__stryker__` in its
+context for mutants to activate, and `"vitest": { "related": false }` when the
+tests don't import the sources.

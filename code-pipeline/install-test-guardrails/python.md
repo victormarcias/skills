@@ -8,7 +8,9 @@ writing them.
   for those, and prove it in the last step.
 - **Coverage:** `pytest-cov` with branch coverage.
 - **Mutation:** `mutmut`. If it has no built-in floor, a script in `tests/`
-  runs it, computes the score from its results and fails below the floor.
+  runs it, computes the score from its results and fails below the floor. While
+  it runs, the script keeps the same progress file, with the same fields, as
+  [progress-reporter.mjs](progress-reporter.mjs).
 - **PR check:** `.github/workflows/mutation.yml` on `pull_request`, with
   `contents: read`.
 - **Hook command:** the linter, then `pytest`, through the repo's own
