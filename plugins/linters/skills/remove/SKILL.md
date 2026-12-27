@@ -20,6 +20,8 @@ Run from the repo's root. Leave everything uncommitted.
    Show the list and ask. With a yes, run it again with `--yes`.
 3. On `modified <path>` lines, those files changed after the install and
    nothing was removed. Ask about each one. Run it again with `--also <path>`
-   to delete it or `--keep <path>` to leave it.
+   to delete it or `--keep <path>` to leave it. `modified-hook <path>` means
+   the agent hook was edited: show it and ask the same, warning that a kept
+   hook may still call the deleted linter.
 4. Delete any call to `tools/linters/hooks/` left in the repo's other Git
    hooks.

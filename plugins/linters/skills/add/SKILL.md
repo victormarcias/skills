@@ -28,7 +28,8 @@ conventions.
    yes.
 3. On `hooks-taken <folder>`, the repo already has Git hooks. Ask whether to
    add the linters to them. With a yes, add these calls to the hooks in that
-   folder, creating the missing ones as executable `sh` scripts:
+   folder, creating the missing ones as executable `sh` scripts. A hook that
+   already has its call stays as it is:
 
    - `pre-commit`: `tools/linters/hooks/pre-commit || exit 1`
    - `pre-push`: `tools/linters/hooks/pre-push "$@" || exit 1`
@@ -46,7 +47,7 @@ conventions.
 5. Run `tools/linters/lint.py --all` and report how many files have problems.
    Fix them only with a yes: the commit hook checks each staged file whole.
 
-If it says a file is not valid JSON, nothing was changed: show the error and
+If it rejects a JSON file, nothing was changed: show the error and
 stop.
 
 Ruff, Pyright and ShellCheck come from the machine. When one is missing, the

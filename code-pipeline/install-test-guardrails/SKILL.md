@@ -69,7 +69,9 @@ config, so once set it also runs on branches that lack the tests.
    answers. Merge with an existing section.
 3. **Hook.** Copy [pre-commit](pre-commit) to `tests/hooks/pre-commit`, fill its
    command, make it executable and run `git config core.hooksPath tests/hooks`.
-   A hook already in place keeps its checks: add them to the new one.
+   Every hook already in place, `pre-push` included, keeps running: the hook
+   of the same name in `tests/hooks` calls it, and is created when missing.
+   Readers of the push hook's standard input each get a copy.
 4. **Mutation floor.** Add one local command that runs mutation testing, the
    same one the pull request check runs. Run it once, show the score per file,
    ask for the floor (recommended: the current score, rounded down) and make the

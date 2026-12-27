@@ -9,8 +9,9 @@ agent hook and points Git to the hooks. It writes a manifest with the plugin
 version and the hash of each file. A file changed since then is reported as
 `modified` and kept, unless named with --replace.
 
-`remove` takes out what the manifest lists. Each modified file has to be named
-with --also (delete it) or --keep (leave it), or nothing is removed. Without a
+`remove` takes out what the manifest lists. Each modified file, and the settings
+file when the agent hook was edited, has to be named with --also (delete it) or
+--keep (leave it), or nothing is removed. Without a
 manifest, it only lists what it would remove, unless --yes is given.
 """
 
@@ -76,6 +77,27 @@ def write_json(path: Path, data: dict[str, Any]) -> None:
     path.write_text(text + "\n", encoding="utf-8")
 
 
+def has_shape(settings: object) -> bool:
+    """Whether the parts of the settings the hook lives in are as expected."""
+    if not isinstance(settings, dict):
+        return False
+    hooks = cast("dict[str, Any]", settings).get("hooks", {})
+    if not isinstance(hooks, dict):
+        return False
+    entries = cast("dict[str, Any]", hooks).get("PostToolUse", [])
+    if not isinstance(entries, list):
+        return False
+    for entry in cast("list[Any]", entries):
+        if not isinstance(entry, dict):
+            return False
+        inner = cast("dict[str, Any]", entry).get("hooks", [])
+        if not isinstance(inner, list):
+            return False
+        if not all(isinstance(h, dict) for h in cast("list[Any]", inner)):
+            return False
+    return True
+
+
 def post_tool_use(settings: dict[str, Any]) -> list[Any]:
     hooks = cast("dict[str, Any]", settings.get("hooks", {}))
     return cast("list[Any]", hooks.get("PostToolUse", []))
@@ -130,6 +152,25 @@ def add_agent_hook(recorded: object, replace: bool) -> None:
     save_settings(settings)
 
 
+def calls_linters(folder: Path) -> bool:
+    """Whether both Git hooks in the folder already call the installed ones."""
+    for name in ("pre-commit", "pre-push"):
+        hook = folder / name
+        if not hook.is_file():
+            return False
+        if f"{HOOKS}/{name}" not in hook.read_text(errors="replace"):
+            return False
+    return True
+
+
+def report_taken(folder: Path) -> None:
+    # Husky generates the files in `_` and runs the ones written beside it.
+    if folder.name == "_" and folder.parent.name == ".husky":
+        folder = folder.parent
+    if not calls_linters(folder):
+        print(f"hooks-taken {folder}")
+
+
 def add_git_hooks() -> None:
     """Points Git to the hooks, or reports the hooks already in place."""
     current = git("config", "--get", "core.hooksPath")
@@ -138,12 +179,14 @@ def add_git_hooks() -> None:
     if current:
         scope = git("config", "--show-scope", "--get", "core.hooksPath").split()[0]
         inside = Path(current).expanduser().resolve().is_relative_to(Path.cwd())
-        kind = "taken" if scope in ("local", "worktree") and inside else "shared"
-        print(f"hooks-{kind} {current}")
+        if scope in ("local", "worktree") and inside:
+            report_taken(Path(current))
+        else:
+            print(f"hooks-shared {current}")
         return
     default = Path(git("rev-parse", "--git-path", "hooks"))
     if default.is_dir() and any(f.suffix != ".sample" for f in default.iterdir()):
-        print(f"hooks-taken {default}")
+        report_taken(default)
         return
     git("config", "core.hooksPath", HOOKS)
 
@@ -215,15 +258,20 @@ def remove(also: list[str], keep: list[str], confirmed: bool) -> None:
         for name in present
         if manifest and digest(Path(name)) != recorded[name] and name not in also + keep
     ]
-    if undecided:
-        for name in undecided:
-            print(f"modified {name}")
+    found = agent_entries(settings)
+    edited = bool(manifest and found) and found != [manifest.get("agentHook")]
+    ask_hook = edited and str(SETTINGS) not in also + keep
+    for name in undecided:
+        print(f"modified {name}")
+    if ask_hook:
+        print(f"modified-hook {SETTINGS}")
+    if undecided or ask_hook:
         return
     for name in present:
         if name not in keep:
             Path(name).unlink()
             print(f"removed {name}")
-    if agent_entries(settings):
+    if found and str(SETTINGS) not in keep:
         drop_agent_hook(settings)
         save_settings(settings)
         print(f"removed agent hook in {SETTINGS}")
@@ -259,9 +307,16 @@ def main() -> int:
     # Checked before writing anything, so a bad file never leaves half a change.
     for path in (SETTINGS, MANIFEST):
         try:
-            read_json(path)
+            data: object = read_json(path)
         except json.JSONDecodeError as error:
             print(f"{path} is not valid JSON: {error}", file=sys.stderr)
+            return 1
+        if not (
+            has_shape(data)
+            if path == SETTINGS
+            else isinstance(cast("object", data), dict)
+        ):
+            print(f"{path} does not have the expected shape.", file=sys.stderr)
             return 1
     if args.command == "add":
         add(cast("list[str]", args.replace))
