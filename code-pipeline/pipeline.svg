@@ -82,19 +82,13 @@
   <!-- pre-commit -->
   <rect class="check" x="35" y="80" width="170" height="54" rx="8"/>
   <rect class="check" x="35" y="148" width="170" height="54" rx="8"/>
-  <rect class="check" x="35" y="216" width="170" height="54" rx="8"/>
-  <rect class="check" x="35" y="284" width="170" height="54" rx="8"/>
   <g class="name n-check" text-anchor="middle">
     <text x="120" y="102">linter</text>
-    <text x="120" y="170">readable-docstrings</text>
-    <text x="120" y="238">readable-markdowns</text>
-    <text x="120" y="306">install-test-guardrails</text>
+    <text x="120" y="170">install-test-guardrails</text>
   </g>
   <g class="desc" text-anchor="middle">
     <text x="120" y="120">Ruff, Pyright strict, Prettier</text>
-    <text x="120" y="188">docstrings, comments, code</text>
-    <text x="120" y="256">Markdown, 80 columns</text>
-    <text x="120" y="324">test linter and tests hook</text>
+    <text x="120" y="188">test linter and tests hook</text>
   </g>
 
   <!-- commit -->

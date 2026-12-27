@@ -809,13 +809,17 @@ class RepoTest(Case):
         copy = self.tmp / "copy"
         put(copy / "run-tests.sh", script.read_text(), 0o755)
         test = "import unittest\nclass T(unittest.TestCase):\n"
-        for body, passes in (("pass", True), ("self.fail()", False)):
-            put(
-                copy / "addon" / "tests" / "test_x.py",
-                f"{test}    def test_x(self):\n        {body}\n",
-            )
+        folders = ("addon/tests", "code-pipeline/linter/tests")
+        # No folder fails, then each one does
+        for failing in (None, *folders):
+            for folder in folders:
+                body = "self.fail()" if folder == failing else "pass"
+                put(
+                    copy / folder / "test_x.py",
+                    f"{test}    def test_x(self):\n        {body}\n",
+                )
             result = run(self.tmp, str(copy / "run-tests.sh"))
-            self.assertEqual(result.returncode == 0, passes, result.stderr)
+            self.assertEqual(result.returncode == 0, failing is None, result.stderr)
 
 
 if __name__ == "__main__":
