@@ -5,9 +5,9 @@ Usage: addon.py install <name> [--overwrite <path>]... [--keep <path>]...
                                [--join <hook>]... [--replace <hook>]...
        addon.py remove <name> [--delete <path>]... [--keep <path>]... [--yes]
 
-An addon is a folder next to this script: `addon.json` holds its version and
-`files/` mirrors the repo it installs into. Exits with 3, having written nothing,
-when an answer is needed, and with 1 when it fails, leaving the repo as it was.
+An addon is a folder of `addons/`: `addon.json` holds its version and `template/`
+mirrors the repo it installs into. Exits with 3, having written nothing, when an
+answer is needed, and with 1 when it fails, leaving the repo as it was.
 """
 
 from __future__ import annotations
@@ -27,7 +27,8 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, cast
 
-SKILL = Path(__file__).resolve().parent
+ADDONS = Path(__file__).resolve().parent / "addons"
+TEMPLATE = "template"
 NAMESPACE = "victormarcias"
 SOURCE = "https://github.com/victormarcias/skills"
 SCHEMA = 1
@@ -142,7 +143,7 @@ class Addon:
 
 def payload(folder: Path) -> dict[str, tuple[bytes, int]]:
     """The content and mode of each file an addon installs, by repo path."""
-    source = folder / "files"
+    source = folder / TEMPLATE
     found: dict[str, tuple[bytes, int]] = {}
     for path in sorted(source.rglob("*")):
         relative = path.relative_to(source)
@@ -155,7 +156,7 @@ def payload(folder: Path) -> dict[str, tuple[bytes, int]]:
 
 
 def load_addon(name: str) -> Addon | None:
-    folder = SKILL / name
+    folder = ADDONS / name
     if not (folder / "addon.json").is_file():
         return None
     data = cast("dict[str, Any]", json.loads((folder / "addon.json").read_text()))

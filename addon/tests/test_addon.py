@@ -23,7 +23,7 @@ from unittest import mock
 TESTS = Path(__file__).resolve().parent
 SKILL = TESTS.parent
 ROOT = SKILL.parent
-DEMO = "tools/demo/check.sh"
+DEMO = "scripts/demo/check.sh"
 DEMO_HOOK = ".githooks/pre-commit.d/demo"
 
 
@@ -89,7 +89,7 @@ class Case(unittest.TestCase):
         self.skill = self.tmp / "skill"
         self.skill.mkdir()
         shutil.copy(SKILL / "addon.py", self.skill)
-        shutil.copytree(TESTS / "fixtures" / "demo", self.skill / "demo")
+        shutil.copytree(TESTS / "fixtures" / "demo", self.skill / "addons" / "demo")
         self.repo = self.tmp / "repo"
         self.repo.mkdir()
         git(self.repo, "init", "-q")
@@ -109,11 +109,11 @@ class Case(unittest.TestCase):
         return output
 
     def make(self, name: str, files: dict[str, str], version: str = "1.0.0") -> None:
-        folder = self.skill / name
+        folder = self.skill / "addons" / name
         shutil.rmtree(folder, ignore_errors=True)
         put(folder / "addon.json", json.dumps({"version": version}))
         for path, text in files.items():
-            put(folder / "files" / path, text)
+            put(folder / "template" / path, text)
 
     def manifest(self) -> dict[str, Any]:
         text = (self.repo / "addons.json").read_text(encoding="utf-8")
@@ -150,7 +150,7 @@ class InstallTest(Case):
         self.addon("install", "demo")
         files: dict[str, str] = {}
         for name in (DEMO_HOOK, DEMO):
-            data = (self.skill / "demo" / "files" / name).read_bytes()
+            data = (self.skill / "addons" / "demo" / "template" / name).read_bytes()
             self.assertEqual((self.repo / name).read_bytes(), data)
             digest = base64.b64encode(hashlib.sha256(data).digest()).decode()
             files[name] = f"sha256-{digest}"
@@ -237,7 +237,7 @@ class InstallTest(Case):
 
 class RemoveTest(Case):
     def test_leaves_the_repo_as_it_was(self) -> None:
-        (self.repo / "tools").mkdir()
+        (self.repo / "scripts").mkdir()
         for previous in ("", "my-hooks"):
             with self.subTest(previous=previous):
                 if previous:
@@ -413,7 +413,7 @@ class HooksTest(Case):
         self.assertEqual(self.state(), before)
 
     def test_a_hook_script_already_there_survives_remove(self) -> None:
-        script = self.skill / "demo" / "files" / DEMO_HOOK
+        script = self.skill / "addons" / "demo" / "template" / DEMO_HOOK
         put(self.repo / DEMO_HOOK, script.read_text(), 0o755)
         before = self.state()
         self.addon("install", "demo")
@@ -512,8 +512,8 @@ class FailureTest(Case):
             self.assertEqual(self.state(), before)
         self.addon("install", "demo")
         installed = self.state()
-        put(self.skill / "demo" / "files" / DEMO, "#!/bin/sh\n")
-        put(self.skill / "demo" / "files" / "new" / "file", "new\n")
+        put(self.skill / "addons" / "demo" / "template" / DEMO, "#!/bin/sh\n")
+        put(self.skill / "addons" / "demo" / "template" / "new" / "file", "new\n")
         self.fail_midway("save_manifest", "install", "demo")
         self.assertEqual(self.state(), installed)
         for function in ("save_manifest", "deactivate"):
@@ -577,7 +577,7 @@ class PathTest(Case):
     def test_refuses_symlinked_folders(self) -> None:
         outside = self.tmp / "outside"
         outside.mkdir()
-        for name in (".githooks", "tools", ".githooks/pre-commit.d"):
+        for name in (".githooks", "scripts", ".githooks/pre-commit.d"):
             with self.subTest(name=name):
                 link = self.repo / name
                 link.parent.mkdir(exist_ok=True)
@@ -598,8 +598,8 @@ class PathTest(Case):
     def test_refuses_to_remove_through_a_symlink(self) -> None:
         self.addon("install", "demo")
         (self.tmp / "outside").mkdir()
-        (self.repo / "tools").rename(self.tmp / "outside" / "tools")
-        (self.repo / "tools").symlink_to(self.tmp / "outside" / "tools")
+        (self.repo / "scripts").rename(self.tmp / "outside" / "scripts")
+        (self.repo / "scripts").symlink_to(self.tmp / "outside" / "scripts")
         self.refused("remove", "demo")
         self.assertTrue((self.repo / DEMO_HOOK).is_file())
 
@@ -626,12 +626,12 @@ class IndependenceTest(Case):
 
 
 def head_files(folder: Path) -> dict[str, tuple[bool, str]]:
-    listed = git(folder, "ls-tree", "-r", "-z", "HEAD", "--", "files")
+    listed = git(folder, "ls-tree", "-r", "-z", "HEAD", "--", "template")
     found: dict[str, tuple[bool, str]] = {}
     for line in filter(None, listed.split("\0")):
         info, name = line.split("\t", 1)
         mode, _, blob = info.split()
-        found[name.removeprefix("files/")] = (mode == "100755", blob)
+        found[name.removeprefix("template/")] = (mode == "100755", blob)
     return found
 
 
@@ -646,16 +646,16 @@ def unbumped(skill: Path) -> list[str] | None:
         return None
     payload = load(SKILL / "addon.py").__dict__["payload"]
     found: list[str] = []
-    for manifest in sorted(skill.glob("*/addon.json")):
+    for manifest in sorted(skill.glob("addons/*/addon.json")):
         folder = manifest.parent
         previous = run(folder, "git", "show", "HEAD:./addon.json")
         if previous.returncode:
             continue
         now: dict[str, tuple[bool, str]] = {}
         for name in payload(folder):
-            source = folder / "files" / name
+            source = folder / "template" / name
             executable = bool(source.stat().st_mode & stat.S_IXUSR)
-            now[name] = (executable, git(folder, "hash-object", f"files/{name}"))
+            now[name] = (executable, git(folder, "hash-object", f"template/{name}"))
         higher = semver(manifest.read_text()) > semver(previous.stdout)
         if now != head_files(folder) and not higher:
             found.append(folder.name)
@@ -671,15 +671,15 @@ class VersionTest(Case):
 
     def test_the_check_itself(self) -> None:
         source = self.tmp / "source"
-        shutil.copytree(TESTS / "fixtures" / "demo", source / "demo")
+        shutil.copytree(TESTS / "fixtures" / "demo", source / "addons" / "demo")
         self.assertIsNone(unbumped(source))
         git(source, "init", "-q")
         git(source, "add", "-A")
         git(source, "commit", "-qm", "demo")
         self.assertEqual(unbumped(source), [])
-        put(source / "demo" / "files" / "new", "new\n")
+        put(source / "addons" / "demo" / "template" / "new", "new\n")
         self.assertEqual(unbumped(source), ["demo"])
-        put(source / "demo" / "addon.json", '{"version": "1.1.0"}')
+        put(source / "addons" / "demo" / "addon.json", '{"version": "1.1.0"}')
         self.assertEqual(unbumped(source), [])
 
 
@@ -696,7 +696,7 @@ class RepoTest(Case):
         self.assertIn("brew install python", skill)
         self.assertTrue((SKILL / "README.md").is_file())
         self.assertIn("| [addon](addon/)", (ROOT / "README.md").read_text())
-        self.assertEqual(list(SKILL.glob("*/addon.json")), [])
+        self.assertEqual(list(SKILL.glob("addons/*/addon.json")), [])
 
     @unittest.skipIf(sys.version_info < (3, 10), "needs Python 3.10")
     def test_uses_only_the_standard_library(self) -> None:

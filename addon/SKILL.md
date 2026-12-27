@@ -10,7 +10,7 @@ metadata:
 
 `/addon install <name>` puts a tool in the current repo, or updates it.
 `/addon remove <name>` takes it out. When the action or the name is missing, ask
-for it. The addons are the folders next to this file that hold an `addon.json`.
+for it. The addons are the folders of `addons/`, next to this file.
 
 ## 1. Check Python 3
 
@@ -59,22 +59,24 @@ After an install, follow the addon's `ADDON.md`. Leave the changes uncommitted.
 ## Addon format
 
 ```
-<name>/
+addons/<name>/
 ├── addon.json   # {"version": "1.0.0"}
 ├── ADDON.md     # instructions for the agent
-└── files/       # mirrors the root of the target repo
+└── template/    # mirrors the root of the target repo
 ```
 
-- Everything under `files/` is copied to the same path in the repo. A file that
-  starts with `#!` is made executable.
-- A hook script goes in `files/.githooks/<event>.d/<name>`. Git's arguments and
-  input reach it. Each check goes in one hook only: `pre-commit` for what takes
-  seconds, on the files of the commit; `pre-push` for what takes longer.
+- Everything under `template/` is copied to the same path in the repo. A file
+  that starts with `#!` is made executable.
+- Its scripts and their config go together in `scripts/<name>/`. Only what Git,
+  GitHub or another tool needs in a fixed place goes elsewhere.
+- A hook script goes in `template/.githooks/<event>.d/<name>`. Git's arguments
+  and input reach it. Each check goes in one hook only: `pre-commit` for what
+  takes seconds, on the files of the commit; `pre-push` for what takes longer.
 - What an addon installs works without this skill: no absolute paths and no
   references to it. An addon does one thing and needs no other addon or skill.
 - `version` is SemVer: patch fixes something; minor adds something without
   breaking the project; major can stop the project or asks it to do something.
-  It goes up once per pull request, and only when `files/` changes.
+  It goes up once per pull request, and only when `template/` changes.
 
 ## What the repo keeps
 
