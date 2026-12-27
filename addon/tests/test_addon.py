@@ -291,6 +291,41 @@ class RemoveTest(Case):
         self.assertFalse((self.repo / DEMO).exists())
         self.assertEqual((self.repo / DEMO_HOOK).read_text(), "mine\n")
 
+    def test_empties_the_folder_of_its_scripts(self) -> None:
+        put(self.repo / ".gitignore", "node_modules/\n")
+        put(self.repo / "scripts" / "mine.sh", "mine\n")
+        before = self.state()
+        self.addon("install", "demo")
+        own = self.repo / "scripts" / "demo"
+        put(own / "node_modules" / "a" / "b.js", "generated\n")
+        put(own / ".cache" / ".gitignore", "*\n")
+        put(own / ".cache" / "data", "generated\n")
+        self.addon("remove", "demo")
+        self.assertEqual(self.state(), before)
+
+    def test_asks_about_files_it_did_not_write_in_its_folder(self) -> None:
+        self.addon("install", "demo")
+        own = self.repo / "scripts" / "demo"
+        put(own / "notes" / "mine.txt", "mine\n")
+        put(own / "other.txt", "other\n")
+        before = self.state()
+        output = self.addon("remove", "demo", code=3)
+        self.assertIn("extra scripts/demo/notes", output)
+        self.assertIn("extra scripts/demo/other.txt", output)
+        self.assertEqual(self.state(), before)
+        answers = ("--keep", "scripts/demo/notes", "--delete", "scripts/demo/other.txt")
+        self.addon("remove", "demo", *answers)
+        left = [p.name for p in own.rglob("*")]
+        self.assertEqual(sorted(left), ["mine.txt", "notes"])
+
+    def test_leaves_a_folder_with_its_name_that_is_not_its_own(self) -> None:
+        self.make("plain", {"plain.txt": "plain\n"})
+        put(self.repo / "scripts" / "plain" / "mine.txt", "mine\n")
+        before = self.state()
+        self.addon("install", "plain")
+        self.addon("remove", "plain")
+        self.assertEqual(self.state(), before)
+
     def test_without_a_record_lists_and_waits(self) -> None:
         clean = self.state()
         self.addon("install", "demo")
@@ -526,6 +561,14 @@ class FailureTest(Case):
         before = self.state()
         self.make("plain", {"a/c/d": "nested\n", "b": "file\n"}, "2.0.0")
         self.fail_midway("save_manifest", "install", "plain")
+        self.assertEqual(self.state(), before)
+
+    def test_undoes_a_remove_that_took_generated_files(self) -> None:
+        self.addon("install", "demo")
+        put(self.repo / ".gitignore", "node_modules/\n")
+        put(self.repo / "scripts" / "demo" / "node_modules" / "a.js", "generated\n")
+        before = self.state()
+        self.fail_midway("save_manifest", "remove", "demo")
         self.assertEqual(self.state(), before)
 
     def test_an_outside_hooks_path_comes_back(self) -> None:

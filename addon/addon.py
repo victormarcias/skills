@@ -20,9 +20,11 @@ import json
 import os
 import re
 import shlex
+import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, cast
@@ -34,6 +36,7 @@ SOURCE = "https://github.com/victormarcias/skills"
 SCHEMA = 1
 MANIFEST = "addons.json"
 HOOKS = ".githooks"
+SCRIPTS = "scripts"
 IGNORED = {".DS_Store", "__pycache__"}
 NEEDS_ANSWERS = 3
 # The client-side hooks Git knows.
@@ -339,6 +342,8 @@ class Transaction:
         self.files: dict[Path, tuple[bytes, int] | None] = {}
         self.created: list[Path] = []
         self.pruned: list[tuple[Path, int]] = []
+        self.aside: list[tuple[Path, Path]] = []
+        self.bin: Path | None = None
 
     def save(self, path: Path) -> None:
         if path in self.files:
@@ -363,6 +368,18 @@ class Transaction:
     def delete(self, path: Path) -> None:
         self.save(path)
         path.unlink(missing_ok=True)
+
+    def discard(self, root: Path, path: Path) -> None:
+        """Moves a file or a whole folder out of the way until the end."""
+        if not self.bin:
+            self.bin = Path(tempfile.mkdtemp(prefix=".addon-", dir=root))
+        target = self.bin / str(len(self.aside))
+        path.rename(target)
+        self.aside.append((path, target))
+
+    def finish(self) -> None:
+        if self.bin:
+            shutil.rmtree(self.bin, ignore_errors=True)
 
     def prune(self, folder: Path) -> bool:
         if not folder.is_dir() or any(folder.iterdir()):
@@ -389,6 +406,9 @@ class Transaction:
             if not path.is_file() or path.read_bytes() != before[0]:
                 path.write_bytes(before[0])
             path.chmod(before[1])
+        for path, target in reversed(self.aside):
+            target.rename(path)
+        self.finish()
 
 
 # Git hooks
@@ -538,6 +558,7 @@ class Plan:
         default_factory=dict[str, "tuple[bytes, int]"]
     )
     deletes: list[str] = field(default_factory=list[str])
+    discards: list[str] = field(default_factory=list[str])
     questions: list[str] = field(default_factory=list[str])
     activate: bool = False
     deactivate: bool = False
@@ -630,6 +651,39 @@ def plan_delete(
         return True
     plan.questions.append(f"modified {name}\n{diff(name, current, b'')}")
     return False
+
+
+def plan_leftovers(
+    plan: Plan, root: Path, folder: Path, files: dict[str, str], answers: Answers
+) -> None:
+    """Plans the removal of what the addon did not record in its own folder. What
+    Git ignores was generated there. Anything else needs an answer."""
+    for path in sorted(folder.iterdir()):
+        name = path.relative_to(root).as_posix()
+        if name in files:
+            continue
+        is_folder = path.is_dir() and not path.is_symlink()
+        if is_folder and any(file.startswith(f"{name}/") for file in files):
+            plan_leftovers(plan, root, path, files, answers)
+        elif name in answers.keep:
+            continue
+        elif name in answers.accept or not git(
+            "ls-files", "--cached", "--others", "--exclude-standard", "--", name
+        ):
+            plan.discards.append(name)
+        else:
+            plan.questions.append(f"extra {name}: the addon did not write it")
+
+
+def plan_own_folder(
+    plan: Plan, root: Path, addon: str, files: dict[str, str], answers: Answers
+) -> None:
+    """Plans the removal of the rest of the folder of the addon's scripts."""
+    own = f"{SCRIPTS}/{addon}"
+    folder = root / own
+    if folder.is_dir() and folder.resolve() == folder:
+        if any(name.startswith(f"{own}/") for name in files):
+            plan_leftovers(plan, root, folder, files, answers)
 
 
 def plan_previous_hooks(
@@ -776,6 +830,9 @@ def apply(root: Path, plan: Plan, manifest: dict[str, Any]) -> None:
         for folder in empty_parents(root, list(plan.writes)):
             if folder not in already:
                 git("config", "--local", "--add", "addon.keptdir", folder)
+        for name in plan.discards:
+            tx.discard(root, root / name)
+            print(f"removed {name}")
         for name in plan.deletes:
             tx.delete(root / name)
             print(f"removed {name}")
@@ -807,6 +864,7 @@ def apply(root: Path, plan: Plan, manifest: dict[str, Any]) -> None:
     except BaseException:
         tx.rollback()
         raise
+    tx.finish()
 
 
 def ask(plan: Plan) -> int:
@@ -873,6 +931,7 @@ def remove(root: Path, name: str, answers: Answers, confirmed: bool) -> int:
     plan = Plan()
     for path, expected in files.items():
         plan_delete(plan, root, path, expected, answers)
+    plan_own_folder(plan, root, name, files, answers)
     if had_hooks:
         # Without a record, scripts nobody accounts for keep the hooks alive.
         others = [
@@ -887,7 +946,7 @@ def remove(root: Path, name: str, answers: Answers, confirmed: bool) -> int:
         print("Nothing was changed: there is no record of this addon.")
         for path in files:
             print(f"would-remove {path}")
-        for path in plan.deletes:
+        for path in [*plan.discards, *plan.deletes]:
             if path not in files:
                 print(f"would-remove {path}")
         if plan.deactivate and is_active(root):

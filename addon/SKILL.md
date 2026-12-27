@@ -41,6 +41,7 @@ line, then run again with every answer.
 | `modified <path>`     | show the diff: overwrite or keep   | `--overwrite` or `--keep`         |
 | `existing <path>`     | show the diff and the warning      | `--overwrite` or `--keep`         |
 | `modified` on remove  | delete or keep                     | `--delete` or `--keep`            |
+| `extra <path>`        | not from the addon: delete or keep | `--delete` or `--keep`            |
 | `hook <event> <path>` | join or replace                    | `--join <event>` or `--replace …` |
 | `would-remove <path>` | show the whole list: remove or not | `--yes`                           |
 
@@ -69,6 +70,9 @@ addons/<name>/
   that starts with `#!` is made executable.
 - Its scripts and their config go together in `scripts/<name>/`. Only what Git,
   GitHub or another tool needs in a fixed place goes elsewhere.
+- It generates temporary files only in `scripts/<name>/`, and ships a
+  `.gitignore` there that names them. `remove` deletes what Git ignores in that
+  folder without asking.
 - A hook script goes in `template/.githooks/<event>.d/<name>`. Git's arguments
   and input reach it. Each check goes in one hook only: `pre-commit` for what
   takes seconds, on the files of the commit; `pre-push` for what takes longer.
