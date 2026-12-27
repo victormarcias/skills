@@ -1,0 +1,82 @@
+---
+name: addon
+description: Install, update or remove an addon in the current repo with `/addon install <name>` or `/addon remove <name>`. Use when the user runs /addon or asks to add or take out one of these tools.
+model: sonnet
+metadata:
+  author: Victor Marcias
+---
+
+# Addon
+
+`/addon install <name>` puts a tool in the current repo, or updates it.
+`/addon remove <name>` takes it out. When the action or the name is missing, ask
+for it. The addons are the folders next to this file that hold an `addon.json`.
+
+## 1. Check Python 3
+
+Before anything else:
+
+```bash
+python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))'
+```
+
+If it fails, stop without touching anything and tell the user to install Python
+3.9 or later (`brew install python`, or the installer from python.org).
+
+## 2. Run the script
+
+From the repo's root, with the path of this skill's folder:
+
+```bash
+python3 -I <skill folder>/addon.py install <name>
+python3 -I <skill folder>/addon.py remove <name>
+```
+
+Exit code 0 means done. 1 means it failed and the repo is as it was. 3 means
+nothing was changed and answers are needed: ask one multiple-choice question per
+line, then run again with every answer.
+
+| Line                  | What to ask                        | Answer flag                       |
+| --------------------- | ---------------------------------- | --------------------------------- |
+| `modified <path>`     | show the diff: overwrite or keep   | `--overwrite` or `--keep`         |
+| `existing <path>`     | show the diff and the warning      | `--overwrite` or `--keep`         |
+| `modified` on remove  | delete or keep                     | `--delete` or `--keep`            |
+| `hook <event> <path>` | join or replace                    | `--join <event>` or `--replace …` |
+| `would-remove <path>` | show the whole list: remove or not | `--yes`                           |
+
+For each `hook` line, read the hook and say what it does. Recommend one option:
+replace it when the addon does the same or better, join it otherwise. A joined
+hook runs from where it is. A replaced one stops running and its file is not
+deleted. Hooks that already live in `.githooks` move to `.githooks/previous/`
+either way, so check that they don't depend on their own location.
+
+A `removing core.hooksPath` line means a setting from outside the repo is taken
+out of that file, and `remove` does not put it back. Tell the user the value and
+the file.
+
+After an install, follow the addon's `ADDON.md`. Leave the changes uncommitted.
+
+## Addon format
+
+```
+<name>/
+├── addon.json   # {"version": "1.0.0"}
+├── ADDON.md     # instructions for the agent
+└── files/       # mirrors the root of the target repo
+```
+
+- Everything under `files/` is copied to the same path in the repo. A file that
+  starts with `#!` is made executable.
+- A hook script goes in `files/.githooks/<event>.d/<name>`. Git's arguments and
+  input reach it. Each check goes in one hook only: `pre-commit` for what takes
+  seconds, on the files of the commit; `pre-push` for what takes longer.
+- What an addon installs works without this skill: no absolute paths and no
+  references to it. An addon does one thing and needs no other addon or skill.
+- `version` is SemVer: patch fixes something; minor adds something without
+  breaking the project; major can stop the project or asks it to do something.
+  It goes up once per pull request, and only when `files/` changes.
+
+## What the repo keeps
+
+`addons.json`, at the root, records each addon's version and the hash of every
+file it wrote. `.githooks/README.md` says how to turn the hooks on in a clone.

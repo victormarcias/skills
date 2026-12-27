@@ -1,0 +1,899 @@
+#!/usr/bin/env -S python3 -I
+"""Installs, updates and removes an addon in the repo of the current directory.
+
+Usage: addon.py install <name> [--overwrite <path>]... [--keep <path>]...
+                               [--join <hook>]... [--replace <hook>]...
+       addon.py remove <name> [--delete <path>]... [--keep <path>]... [--yes]
+
+An addon is a folder next to this script: `addon.json` holds its version and
+`files/` mirrors the repo it installs into. Exits with 3, having written nothing,
+when an answer is needed, and with 1 when it fails, leaving the repo as it was.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import difflib
+import hashlib
+import json
+import os
+import re
+import shlex
+import stat
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path, PurePosixPath
+from typing import Any, cast
+
+SKILL = Path(__file__).resolve().parent
+NAMESPACE = "victormarcias"
+SOURCE = "https://github.com/victormarcias/skills"
+SCHEMA = 1
+MANIFEST = "addons.json"
+HOOKS = ".githooks"
+IGNORED = {".DS_Store", "__pycache__"}
+NEEDS_ANSWERS = 3
+# The client-side hooks Git knows.
+GIT_HOOKS = (
+    "applypatch-msg",
+    "pre-applypatch",
+    "post-applypatch",
+    "pre-commit",
+    "pre-merge-commit",
+    "prepare-commit-msg",
+    "commit-msg",
+    "post-commit",
+    "pre-rebase",
+    "post-checkout",
+    "post-merge",
+    "pre-push",
+    "pre-auto-gc",
+    "post-rewrite",
+    "sendemail-validate",
+    "fsmonitor-watchman",
+    "p4-changelist",
+    "p4-prepare-changelist",
+    "p4-post-changelist",
+    "p4-pre-submit",
+    "post-index-change",
+    "reference-transaction",
+)
+MAIN_HOOKS = ("pre-commit", "pre-push")
+DISPATCH_MARK = "# Runs every script of the folder named after this hook."
+DISPATCHER = f"""#!/bin/sh
+{DISPATCH_MARK}
+# Each one gets the arguments and the input Git gives. Any failure fails.
+folder="$(dirname "$0")/$(basename "$0").d"
+input="$(mktemp)" || exit 1
+trap 'rm -f "$input"' EXIT
+[ -t 0 ] || cat >"$input"
+status=0
+for script in "$folder"/*; do
+  [ -f "$script" ] && [ -x "$script" ] || continue
+  "$script" "$@" <"$input" || status=1
+done
+exit "$status"
+"""
+WRAPPER_MARK = "# Runs the hook the repo had before."
+README = f"""# Git hooks
+
+Run this once in every clone to turn the hooks on:
+
+```bash
+git config core.hooksPath {HOOKS}
+```
+"""
+
+
+class Failure(Exception):
+    """A problem to report to the user."""
+
+
+def git(*args: str, check: bool = True) -> str:
+    """The output of a Git command; empty when it fails and `check` is off."""
+    result = subprocess.run(["git", *args], capture_output=True, text=True)
+    if result.returncode:
+        if check:
+            raise Failure(f"git {' '.join(args)}: {result.stderr.strip()}")
+        return ""
+    return result.stdout.rstrip("\n")
+
+
+def sri(data: bytes) -> str:
+    return "sha256-" + base64.b64encode(hashlib.sha256(data).digest()).decode()
+
+
+def mode_for(executable: bool) -> int:
+    return 0o755 if executable else 0o644
+
+
+def is_executable(path: Path) -> bool:
+    return bool(path.stat().st_mode & stat.S_IXUSR)
+
+
+def hook_event(name: str) -> str | None:
+    """The Git hook that runs the file, when it is an addon's hook script."""
+    parts = PurePosixPath(name).parts
+    if len(parts) != 3 or parts[0] != HOOKS or not parts[1].endswith(".d"):
+        return None
+    return parts[1][:-2]
+
+
+def events_of(entries: dict[str, Any]) -> set[str]:
+    found: set[str] = set()
+    for entry in entries.values():
+        for name in cast("dict[str, str]", entry["files"]):
+            event = hook_event(name)
+            if event:
+                found.add(event)
+    return found
+
+
+# Addons
+
+
+@dataclass
+class Addon:
+    version: str
+    files: dict[str, tuple[bytes, int]]
+
+
+def payload(folder: Path) -> dict[str, tuple[bytes, int]]:
+    """The content and mode of each file an addon installs, by repo path."""
+    source = folder / "files"
+    found: dict[str, tuple[bytes, int]] = {}
+    for path in sorted(source.rglob("*")):
+        relative = path.relative_to(source)
+        if not path.is_file() or IGNORED & set(relative.parts):
+            continue
+        data = path.read_bytes()
+        executable = is_executable(path) or data.startswith(b"#!")
+        found[relative.as_posix()] = (data, mode_for(executable))
+    return found
+
+
+def load_addon(name: str) -> Addon | None:
+    folder = SKILL / name
+    if not (folder / "addon.json").is_file():
+        return None
+    data = cast("dict[str, Any]", json.loads((folder / "addon.json").read_text()))
+    return Addon(str(data["version"]), payload(folder))
+
+
+def used_events(root: Path, entries: dict[str, Any]) -> set[str]:
+    """The Git hooks the addons use. A script that was already in the repo is not
+    recorded, so what each addon ships counts too."""
+    found = events_of(entries)
+    for name in entries:
+        addon = load_addon(name)
+        for path in addon.files if addon else {}:
+            event = hook_event(path)
+            if event and (root / path).is_file():
+                found.add(event)
+    return found
+
+
+# addons.json
+
+
+def read_manifest(root: Path) -> dict[str, Any]:
+    path = root / MANIFEST
+    if not path.is_file():
+        return {}
+    try:
+        data: object = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as error:
+        raise Failure(f"{MANIFEST} is not valid JSON: {error}") from error
+    if not isinstance(data, dict):
+        raise Failure(f"{MANIFEST} is not a JSON object.")
+    return cast("dict[str, Any]", data)
+
+
+def entries_of(manifest: dict[str, Any]) -> dict[str, Any]:
+    """The addons of this namespace, after checking their shape and paths."""
+    space: Any = manifest.get(NAMESPACE, {"schemaVersion": SCHEMA, "addons": {}})
+    try:
+        if space["schemaVersion"] != SCHEMA:
+            raise Failure(f"{MANIFEST} has an unknown schemaVersion.")
+        entries = cast("dict[str, Any]", dict(space["addons"]))
+        for entry in entries.values():
+            for name in cast("dict[str, str]", dict(entry["files"])):
+                path = PurePosixPath(name)
+                if path.is_absolute() or {"..", ".git"} & set(path.parts):
+                    raise Failure(f"{MANIFEST} has an unsafe path: {name}")
+    except (KeyError, TypeError, ValueError) as error:
+        raise Failure(f"{MANIFEST} does not have the expected shape.") from error
+    return entries
+
+
+def with_entries(manifest: dict[str, Any], entries: dict[str, Any]) -> dict[str, Any]:
+    result = dict(manifest)
+    if entries:
+        space = cast("dict[str, Any]", manifest.get(NAMESPACE, {}))
+        result[NAMESPACE] = {
+            **space,
+            "schemaVersion": SCHEMA,
+            "source": SOURCE,
+            "addons": entries,
+        }
+    else:
+        result.pop(NAMESPACE, None)
+    return result
+
+
+# Editing JSON text
+
+
+@dataclass
+class Member:
+    """Where a member of a JSON object is in the text."""
+
+    key: str
+    start: int
+    value: int
+    end: int
+
+
+def skip_space(text: str, at: int) -> int:
+    return len(text) - len(text[at:].lstrip(" \t\r\n"))
+
+
+def members(text: str, start: int) -> list[Member]:
+    """The members of the object that opens at `start`, in valid JSON."""
+    decoder = json.JSONDecoder()
+    found: list[Member] = []
+    at = skip_space(text, start + 1)
+    while text[at] != "}":
+        key, end = decoder.raw_decode(text, at)
+        value = skip_space(text, skip_space(text, end) + 1)
+        end = decoder.raw_decode(text, value)[1]
+        found.append(Member(str(key), at, value, end))
+        at = skip_space(text, end)
+        if text[at] == ",":
+            at = skip_space(text, at + 1)
+    return found
+
+
+def cut_member(text: str, start: int, key: str) -> str:
+    """Takes a member out. It is the exact reverse of adding it."""
+    found = members(text, start)
+    index = max(i for i, member in enumerate(found) if member.key == key)
+    member = found[index]
+    if index:
+        first, last = found[index - 1].end, member.end
+    elif len(found) > 1:
+        first, last = member.start, found[1].start
+    else:
+        first = start + 1
+        last = member.end + text.startswith("\n", member.end)
+    return text[:first] + text[last:]
+
+
+def patch(text: str, start: int, new: dict[str, Any], depth: int = 1) -> str:
+    """Turns the object at `start` into `new`, rewriting only what differs."""
+    for key in [m.key for m in members(text, start) if m.key not in new]:
+        text = cut_member(text, start, key)
+    pad = "  " * depth
+    for key, value in new.items():
+        found = members(text, start)
+        match = next((m for m in reversed(found) if m.key == key), None)
+        dumped = json.dumps(value, indent=2, ensure_ascii=False)
+        dumped = dumped.replace("\n", "\n" + pad)
+        if not match:
+            member = f"{pad}{json.dumps(key, ensure_ascii=False)}: {dumped}"
+            at = found[-1].end if found else start + 1
+            added = f",\n{member}" if found else f"\n{member}\n"
+            text = text[:at] + added + text[at:]
+            continue
+        current: object = json.loads(text[match.value : match.end])
+        if current == value:
+            continue
+        if isinstance(current, dict) and isinstance(value, dict):
+            inner = cast("dict[str, Any]", value)
+            text = patch(text, match.value, inner, depth + 1)
+        else:
+            text = text[: match.value] + dumped + text[match.end :]
+    return text
+
+
+# All or nothing
+
+
+class Transaction:
+    """Remembers what it changes, so that all of it can be undone."""
+
+    def __init__(self) -> None:
+        self.files: dict[Path, tuple[bytes, int] | None] = {}
+        self.created: list[Path] = []
+        self.pruned: list[tuple[Path, int]] = []
+
+    def save(self, path: Path) -> None:
+        if path in self.files:
+            return
+        self.files[path] = None
+        if path.is_file():
+            self.files[path] = (path.read_bytes(), stat.S_IMODE(path.stat().st_mode))
+
+    def write(self, path: Path, data: bytes, mode: int) -> None:
+        self.save(path)
+        missing: list[Path] = []
+        folder = path.parent
+        while not folder.exists():
+            missing.append(folder)
+            folder = folder.parent
+        for folder in reversed(missing):
+            folder.mkdir()
+            self.created.append(folder)
+        path.write_bytes(data)
+        path.chmod(mode)
+
+    def delete(self, path: Path) -> None:
+        self.save(path)
+        path.unlink(missing_ok=True)
+
+    def prune(self, folder: Path) -> bool:
+        if not folder.is_dir() or any(folder.iterdir()):
+            return False
+        mode = stat.S_IMODE(folder.stat().st_mode)
+        folder.rmdir()
+        self.pruned.append((folder, mode))
+        return True
+
+    def rollback(self) -> None:
+        # What is new goes first: it can sit where an old file has to return.
+        for path, before in self.files.items():
+            if before is None and path.is_file():
+                path.unlink()
+        for folder in reversed(self.created):
+            if folder.is_dir() and not any(folder.iterdir()):
+                folder.rmdir()
+        for folder, mode in reversed(self.pruned):
+            folder.mkdir(exist_ok=True)
+            folder.chmod(mode)
+        for path, before in self.files.items():
+            if before is None:
+                continue
+            if not path.is_file() or path.read_bytes() != before[0]:
+                path.write_bytes(before[0])
+            path.chmod(before[1])
+
+
+# Git hooks
+
+
+@dataclass
+class Setting:
+    """The core.hooksPath in effect."""
+
+    scope: str
+    file: Path
+    value: str
+
+
+def hooks_setting(root: Path) -> Setting | None:
+    out = git(
+        "config",
+        "--null",
+        "--show-scope",
+        "--show-origin",
+        "--get",
+        "core.hooksPath",
+        check=False,
+    )
+    if not out:
+        return None
+    scope, origin, value = out.split("\0")[:3]
+    if scope == "command" or not origin.startswith("file:"):
+        raise Failure("core.hooksPath is set by the environment: unset it first.")
+    return Setting(scope, root / origin[len("file:") :], value)
+
+
+def common_dir(root: Path) -> Path:
+    return (root / git("rev-parse", "--git-common-dir")).resolve()
+
+
+def is_outside(root: Path, setting: Setting) -> bool:
+    """Whether the setting comes from a file that is not part of the repo."""
+    if setting.scope in ("global", "system"):
+        return True
+    file = setting.file.resolve()
+    inside = (root, common_dir(root))
+    return not any(file.is_relative_to(folder) for folder in inside)
+
+
+def own_hooks_folder(root: Path, setting: Setting | None) -> Path:
+    """Where the hooks of the repo itself live."""
+    if setting and not is_outside(root, setting):
+        return (root / os.path.expanduser(setting.value)).resolve()
+    return common_dir(root) / "hooks"
+
+
+def is_active(root: Path) -> bool:
+    setting = hooks_setting(root)
+    if not setting or is_outside(root, setting):
+        return False
+    return own_hooks_folder(root, setting) == (root / HOOKS).resolve()
+
+
+def has_dispatchers(root: Path) -> bool:
+    """Whether the hooks folder is already set up."""
+    paths = (root / HOOKS / event for event in GIT_HOOKS)
+    mark = DISPATCH_MARK.encode()
+    return any(path.is_file() and mark in path.read_bytes() for path in paths)
+
+
+def scope_flag(root: Path) -> str:
+    setting = hooks_setting(root)
+    return "--worktree" if setting and setting.scope == "worktree" else "--local"
+
+
+def set_config(flag: str, key: str, value: str) -> None:
+    """Sets the key, or unsets it when the value is empty."""
+    if value:
+        git("config", flag, "--replace-all", key, value)
+    elif git("config", flag, "--get-all", key, check=False):
+        git("config", flag, "--unset-all", key)
+
+
+def save_config(tx: Transaction, root: Path) -> None:
+    for name in ("config", "config.worktree"):
+        tx.save(root / git("rev-parse", "--git-path", name))
+
+
+def activate(tx: Transaction, root: Path) -> None:
+    """Points Git to the hooks folder, keeping what is needed to go back."""
+    setting = hooks_setting(root)
+    while setting and is_outside(root, setting):
+        print(f"removing core.hooksPath={setting.value} from {setting.file}")
+        tx.save(setting.file.resolve())
+        git("config", "--file", str(setting.file), "--unset-all", "core.hooksPath")
+        setting = hooks_setting(root)
+    flag = scope_flag(root)
+    previous = git("config", flag, "--get", "core.hooksPath", check=False)
+    set_config("--local", "addon.previoushookspath", previous)
+    set_config(flag, "core.hooksPath", HOOKS)
+    if not is_active(root):
+        raise Failure(f"core.hooksPath could not be pointed to {HOOKS}.")
+
+
+def deactivate(root: Path) -> None:
+    if is_active(root):
+        previous = git(
+            "config", "--local", "--get", "addon.previoushookspath", check=False
+        )
+        set_config(scope_flag(root), "core.hooksPath", previous)
+    set_config("--local", "addon.previoushookspath", "")
+    set_config("--local", "addon.joinedhookspath", "")
+
+
+def wrapper(root: Path, folder: Path, event: str) -> tuple[bytes, str]:
+    """A script that runs a previous hook from where it is, and the folder to
+    record when its path cannot be written in the script."""
+    record = ""
+    if folder == (root / HOOKS).resolve():
+        target = shlex.quote(f"./{HOOKS}/previous/{event}")
+    elif folder == common_dir(root) / "hooks":
+        target = f'"$(git rev-parse --git-common-dir)/hooks/{event}"'
+    elif folder.is_relative_to(root):
+        target = shlex.quote(f"./{folder.relative_to(root).as_posix()}/{event}")
+    else:
+        record = str(folder)
+        target = f'"$(git config --get addon.joinedhookspath)/{event}"'
+    text = (
+        f"#!/bin/sh\n{WRAPPER_MARK}\nhook={target}\n"
+        '[ -x "$hook" ] || exit 0\nexec "$hook" "$@"\n'
+    )
+    return text.encode(), record
+
+
+# Plans
+
+
+@dataclass
+class Answers:
+    accept: set[str] = field(default_factory=set[str])
+    keep: set[str] = field(default_factory=set[str])
+    join: set[str] = field(default_factory=set[str])
+    replace: set[str] = field(default_factory=set[str])
+
+
+@dataclass
+class Plan:
+    """What a command is going to change, and what it still has to ask."""
+
+    writes: dict[str, tuple[bytes, int]] = field(
+        default_factory=dict[str, "tuple[bytes, int]"]
+    )
+    deletes: list[str] = field(default_factory=list[str])
+    questions: list[str] = field(default_factory=list[str])
+    activate: bool = False
+    deactivate: bool = False
+    joined_folder: str = ""
+
+
+def regular_file(root: Path, name: str) -> Path | None:
+    path = root / name
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        raise Failure(f"{name} is not a regular file.")
+    return path if path.is_file() else None
+
+
+def only_holds(root: Path, name: str, deletes: list[str]) -> bool:
+    """Whether it is a folder that goes away with the files to delete."""
+    folder = root / name
+    if folder.is_symlink() or not folder.is_dir():
+        return False
+    held = {p.relative_to(root).as_posix() for p in folder.rglob("*") if not p.is_dir()}
+    return bool(held) and held <= set(deletes)
+
+
+def diff(name: str, old: bytes, new: bytes) -> str:
+    lines = difflib.unified_diff(
+        old.decode(errors="replace").splitlines(),
+        new.decode(errors="replace").splitlines(),
+        f"{name} (in the repo)",
+        f"{name} (after)",
+        lineterm="",
+    )
+    return "\n".join(lines) or "(only the permissions change)"
+
+
+def uncommitted(name: str) -> bool:
+    committed = subprocess.run(
+        ["git", "cat-file", "-e", f"HEAD:{name}"], capture_output=True
+    )
+    changed = subprocess.run(
+        ["git", "diff", "--quiet", "HEAD", "--", name], capture_output=True
+    )
+    return bool(committed.returncode or changed.returncode)
+
+
+def plan_write(
+    plan: Plan,
+    root: Path,
+    name: str,
+    new: tuple[bytes, int],
+    recorded: str | None,
+    answers: Answers,
+) -> str | None:
+    """Plans one file. Returns the hash to record for it, if any."""
+    data, mode = new
+    gives_way = only_holds(root, name, plan.deletes)
+    path = None if gives_way else regular_file(root, name)
+    if not path:
+        plan.writes[name] = new
+        return sri(data)
+    current = path.read_bytes()
+    same = current == data and (is_executable(path) or mode != 0o755)
+    if same:
+        # A file that was already there is not the addon's to remove later.
+        return sri(data) if recorded else None
+    if recorded == sri(current) or name in answers.accept:
+        plan.writes[name] = new
+        return sri(data)
+    if name in answers.keep:
+        return recorded
+    note = f"modified {name}"
+    if not recorded:
+        note = f"existing {name}: `remove` will not bring it back"
+        if uncommitted(name):
+            note += "; it has changes that are not committed"
+    plan.questions.append(f"{note}\n{diff(name, current, data)}")
+    return recorded
+
+
+def plan_delete(
+    plan: Plan, root: Path, name: str, recorded: str, answers: Answers
+) -> bool:
+    """Plans the removal of a recorded file. False when the file stays."""
+    path = regular_file(root, name)
+    if not path:
+        return True
+    current = path.read_bytes()
+    if name in answers.keep:
+        return False
+    if sri(current) == recorded or name in answers.accept:
+        plan.deletes.append(name)
+        return True
+    plan.questions.append(f"modified {name}\n{diff(name, current, b'')}")
+    return False
+
+
+def plan_previous_hooks(
+    plan: Plan, root: Path, events: set[str], answers: Answers
+) -> None:
+    """Asks what to do with each hook of the repo, and plans the answers."""
+    folder = own_hooks_folder(root, hooks_setting(root))
+    ours = (root / HOOKS).resolve()
+    for event in GIT_HOOKS:
+        hook = folder / event
+        if not hook.is_file() or not os.access(hook, os.X_OK):
+            continue
+        if folder == ours and DISPATCH_MARK.encode() in hook.read_bytes():
+            continue
+        shown = os.path.relpath(hook, root)
+        if event not in answers.join | answers.replace:
+            plan.questions.append(f"hook {event} {shown}: join or replace")
+            continue
+        if event in answers.join:
+            events.add(event)
+            text, record = wrapper(root, folder, event)
+            name = f"{HOOKS}/{event}.d/previous"
+            plan_write(plan, root, name, (text, 0o755), None, answers)
+            plan.joined_folder = record or plan.joined_folder
+        if folder == ours:
+            # The file moves aside. A dispatcher takes its name only if needed.
+            kept = f"{HOOKS}/previous/{event}"
+            if (root / kept).exists():
+                raise Failure(f"{kept} already exists.")
+            mode = stat.S_IMODE(hook.stat().st_mode)
+            plan.writes[kept] = (hook.read_bytes(), mode)
+            if event in events | set(MAIN_HOOKS):
+                plan.writes[f"{HOOKS}/{event}"] = (DISPATCHER.encode(), 0o755)
+            else:
+                plan.deletes.append(f"{HOOKS}/{event}")
+
+
+def plan_shared(plan: Plan, root: Path, events: set[str], answers: Answers) -> None:
+    """Plans the files of the hooks folder that no addon owns."""
+    for event in sorted(events | set(MAIN_HOOKS)):
+        name = f"{HOOKS}/{event}"
+        if name not in plan.writes:
+            new = (DISPATCHER.encode(), 0o755)
+            plan_write(plan, root, name, new, None, answers)
+    readme = (README.encode(), 0o644)
+    plan_write(plan, root, f"{HOOKS}/README.md", readme, None, answers)
+
+
+def plan_dispatcher_delete(
+    plan: Plan, root: Path, event: str, answers: Answers
+) -> None:
+    path = regular_file(root, f"{HOOKS}/{event}")
+    if path and DISPATCH_MARK.encode() in path.read_bytes():
+        recorded = sri(DISPATCHER.encode())
+        plan_delete(plan, root, f"{HOOKS}/{event}", recorded, answers)
+
+
+def plan_teardown(plan: Plan, root: Path, answers: Answers) -> None:
+    """Plans taking out the hooks folder once no addon uses it."""
+    plan.deactivate = True
+    for event in GIT_HOOKS:
+        name = f"{HOOKS}/{event}"
+        previous = regular_file(root, f"{HOOKS}/{event}.d/previous")
+        if previous and WRAPPER_MARK.encode() in previous.read_bytes():
+            plan.deletes.append(f"{HOOKS}/{event}.d/previous")
+        plan_dispatcher_delete(plan, root, event, answers)
+        moved = regular_file(root, f"{HOOKS}/previous/{event}")
+        if moved and (name in plan.deletes or not (root / name).exists()):
+            if name in plan.deletes:
+                plan.deletes.remove(name)
+            mode = stat.S_IMODE(moved.stat().st_mode)
+            plan.writes[name] = (moved.read_bytes(), mode)
+            plan.deletes.append(f"{HOOKS}/previous/{event}")
+    readme = regular_file(root, f"{HOOKS}/README.md")
+    if readme and readme.read_bytes().startswith(README.splitlines()[0].encode()):
+        recorded = sri(README.encode())
+        plan_delete(plan, root, f"{HOOKS}/README.md", recorded, answers)
+
+
+def plan_unused_hooks(
+    plan: Plan, root: Path, entries: dict[str, Any], answers: Answers
+) -> None:
+    """Plans taking out what only the hooks that are gone needed."""
+    needed = used_events(root, entries)
+    if not needed:
+        plan_teardown(plan, root, answers)
+        return
+    for event in GIT_HOOKS:
+        joined = (root / HOOKS / f"{event}.d" / "previous").is_file()
+        if event not in needed and event not in MAIN_HOOKS and not joined:
+            plan_dispatcher_delete(plan, root, event, answers)
+
+
+# Applying
+
+
+def empty_parents(root: Path, names: list[str]) -> list[str]:
+    """Folders that hold nothing yet and are about to receive files."""
+    found: set[str] = set()
+    for name in names:
+        for parent in PurePosixPath(name).parents:
+            folder = root / parent
+            if folder != root and folder.is_dir() and not any(folder.iterdir()):
+                found.add(parent.as_posix())
+    return sorted(found)
+
+
+def kept_folders() -> list[str]:
+    out = git("config", "--local", "--get-all", "addon.keptdir", check=False)
+    return out.splitlines()
+
+
+def save_manifest(tx: Transaction, root: Path, manifest: dict[str, Any]) -> None:
+    path = root / MANIFEST
+    if manifest == read_manifest(root):
+        return
+    existed = path.is_file()
+    if NAMESPACE not in manifest:
+        kept = git("config", "--local", "--get", "addon.keptmanifest", check=False)
+        set_config("--local", "addon.keptmanifest", "")
+        if not manifest and not kept:
+            tx.delete(path)
+            return
+    elif existed and NAMESPACE not in read_manifest(root):
+        # A file that was already there stays, even when nothing is left in it.
+        set_config("--local", "addon.keptmanifest", "true")
+    mode = stat.S_IMODE(path.stat().st_mode) if existed else 0o644
+    if existed:
+        text = path.read_bytes().decode("utf-8")
+        text = patch(text, skip_space(text, 0), manifest)
+    else:
+        text = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
+    tx.write(path, text.encode(), mode)
+
+
+def apply(root: Path, plan: Plan, manifest: dict[str, Any]) -> None:
+    tx = Transaction()
+    try:
+        save_config(tx, root)
+        already = kept_folders()
+        for folder in empty_parents(root, list(plan.writes)):
+            if folder not in already:
+                git("config", "--local", "--add", "addon.keptdir", folder)
+        for name in plan.deletes:
+            tx.delete(root / name)
+            print(f"removed {name}")
+        for name, (data, mode) in plan.writes.items():
+            target = root / name
+            if target.is_dir():
+                # A folder of dropped files makes room for a file.
+                inner = [p for p in target.rglob("*") if p.is_dir()]
+                for folder in [*sorted(inner, reverse=True), target]:
+                    tx.prune(folder)
+            tx.write(root / name, data, mode)
+            print(f"written {name}")
+        kept = set(kept_folders())
+        for name in plan.deletes:
+            for parent in PurePosixPath(name).parents:
+                if parent.as_posix() in (".", *kept):
+                    break
+                if not tx.prune(root / parent):
+                    break
+        if plan.joined_folder:
+            set_config("--local", "addon.joinedhookspath", plan.joined_folder)
+        if plan.activate:
+            activate(tx, root)
+        if plan.deactivate:
+            deactivate(root)
+        if not entries_of(manifest):
+            set_config("--local", "addon.keptdir", "")
+        save_manifest(tx, root, manifest)
+    except BaseException:
+        tx.rollback()
+        raise
+
+
+def ask(plan: Plan) -> int:
+    print("Nothing was changed. Answers needed:")
+    print("\n".join(plan.questions))
+    return NEEDS_ANSWERS
+
+
+def install(root: Path, name: str, answers: Answers) -> int:
+    addon = load_addon(name)
+    if not addon:
+        raise Failure(f"There is no addon named {name}.")
+    manifest = read_manifest(root)
+    entries = entries_of(manifest)
+    had_hooks = bool(used_events(root, entries))
+    old = cast("dict[str, str]", entries.get(name, {}).get("files", {}))
+    plan = Plan()
+    files: dict[str, str] = {}
+    # Dropped files go first: a new file can take the place of their folder.
+    for path, recorded in old.items():
+        if path not in addon.files:
+            if not plan_delete(plan, root, path, recorded, answers):
+                files[path] = recorded
+    for path, new in addon.files.items():
+        recorded = plan_write(plan, root, path, new, old.get(path), answers)
+        if recorded:
+            files[path] = recorded
+    entries[name] = {"version": addon.version, "files": files}
+    events = used_events(root, entries)
+    if any(hook_event(path) for path in addon.files):
+        events |= {e for e in map(hook_event, addon.files) if e}
+        if not (is_active(root) and has_dispatchers(root)):
+            plan.activate = True
+            setting = hooks_setting(root)
+            if setting and is_outside(root, setting):
+                print(f"will remove core.hooksPath={setting.value} from {setting.file}")
+            plan_previous_hooks(plan, root, events, answers)
+        plan_shared(plan, root, events, answers)
+    if had_hooks:
+        plan_unused_hooks(plan, root, entries, answers)
+    if plan.questions:
+        return ask(plan)
+    apply(root, plan, with_entries(manifest, entries))
+    return 0
+
+
+def remove(root: Path, name: str, answers: Answers, confirmed: bool) -> int:
+    manifest = read_manifest(root)
+    entries = entries_of(manifest)
+    recorded = name in entries
+    if not recorded:
+        # Deduced from what the addon ships and the repo holds.
+        addon = load_addon(name)
+        files = {
+            path: sri(data)
+            for path, (data, _) in (addon.files if addon else {}).items()
+            if (root / path).is_file()
+        }
+        if not files:
+            raise Failure(f"Nothing of the addon {name} is in this repo.")
+        entries[name] = {"version": "", "files": files}
+    had_hooks = bool(used_events(root, entries))
+    files = cast("dict[str, str]", entries.pop(name)["files"])
+    plan = Plan()
+    for path, expected in files.items():
+        plan_delete(plan, root, path, expected, answers)
+    if had_hooks:
+        # Without a record, scripts nobody accounts for keep the hooks alive.
+        others = [
+            script
+            for script in (root / HOOKS).glob("*.d/*")
+            if script.name != "previous"
+            and script.relative_to(root).as_posix() not in files
+        ]
+        if recorded or not others:
+            plan_unused_hooks(plan, root, entries, answers)
+    if not recorded and not confirmed:
+        print("Nothing was changed: there is no record of this addon.")
+        for path in files:
+            print(f"would-remove {path}")
+        for path in plan.deletes:
+            if path not in files:
+                print(f"would-remove {path}")
+        if plan.deactivate and is_active(root):
+            print("would-remove core.hooksPath")
+        return NEEDS_ANSWERS
+    if plan.questions:
+        return ask(plan)
+    apply(root, plan, with_entries(manifest, entries))
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("command", choices=("install", "remove"))
+    parser.add_argument("name")
+    for flag in ("--overwrite", "--delete", "--keep", "--join", "--replace"):
+        parser.add_argument(flag, action="append", default=[])
+    parser.add_argument("--yes", action="store_true")
+    args = parser.parse_args(argv)
+    name = str(args.name)
+    answers = Answers(
+        accept=set(cast("list[str]", args.overwrite + args.delete)),
+        keep=set(cast("list[str]", args.keep)),
+        join=set(cast("list[str]", args.join)),
+        replace=set(cast("list[str]", args.replace)),
+    )
+    try:
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name) or name == "previous":
+            raise Failure(f"{name} is not a valid addon name.")
+        top = git("rev-parse", "--show-toplevel", check=False)
+        root = Path.cwd().resolve()
+        if not top or Path(top).resolve() != root:
+            raise Failure("Run from the root of a Git repo.")
+        if args.command == "install":
+            return install(root, name, answers)
+        return remove(root, name, answers, cast("bool", args.yes))
+    except (Failure, OSError) as error:
+        print(error, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
