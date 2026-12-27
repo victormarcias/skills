@@ -162,8 +162,12 @@ def load_addon(name: str) -> Addon | None:
     folder = ADDONS / name
     if not (folder / "addon.json").is_file():
         return None
-    data = cast("dict[str, Any]", json.loads((folder / "addon.json").read_text()))
-    return Addon(str(data["version"]), payload(folder))
+    try:
+        data: Any = json.loads((folder / "addon.json").read_text(encoding="utf-8"))
+        version = str(data["version"])
+    except (ValueError, KeyError, TypeError) as error:
+        raise Failure(f"The addon.json of {name} is not valid.") from error
+    return Addon(version, payload(folder))
 
 
 def used_events(root: Path, entries: dict[str, Any]) -> set[str]:

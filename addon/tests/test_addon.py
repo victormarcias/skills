@@ -234,6 +234,15 @@ class InstallTest(Case):
         self.addon("remove", "demo")
         self.assertFalse((self.repo / DEMO).exists())
 
+    def test_fails_cleanly_on_a_malformed_addon_json(self) -> None:
+        before = self.state()
+        for text in ("{", "[]", "{}"):
+            with self.subTest(text=text):
+                put(self.skill / "addons" / "demo" / "addon.json", text)
+                output = self.addon("install", "demo", code=1)
+                self.assertEqual(output, "The addon.json of demo is not valid.\n")
+                self.assertEqual(self.state(), before)
+
 
 class RemoveTest(Case):
     def test_leaves_the_repo_as_it_was(self) -> None:
