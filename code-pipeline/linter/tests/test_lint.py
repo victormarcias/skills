@@ -125,6 +125,13 @@ class LintTest(unittest.TestCase):
         self.assertIn("a.json", output)
         self.assertEqual((self.repo / "a.json").read_text(), '{"a":1}')
 
+    def test_check_rewrites_nothing_that_is_staged(self) -> None:
+        self.put("a.json", '{"a":1}')
+        self.run_in_repo("git", "add", "a.json")
+        self.assertEqual(self.lint("--check", "--staged")[0], 2)
+        self.assertEqual(self.staged("a.json"), '{"a":1}')
+        self.assertEqual((self.repo / "a.json").read_text(), '{"a":1}')
+
     def test_what_cannot_be_fixed_blocks_the_commit(self) -> None:
         self.put("a.sh", BAD)
         self.put("name with ñ.json", '{"a":1}')

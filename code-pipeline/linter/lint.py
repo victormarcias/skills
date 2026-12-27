@@ -410,7 +410,8 @@ def lint_staged() -> list[str]:
     index = os.fsdecode(git_bytes(*where, "--git-path", "index")).strip()
     # A commit of only some paths uses an index of its own, and the real one
     # would keep the old content: nothing is rewritten there
-    check_only = os.path.basename(index).startswith("next-index-")
+    partial = os.path.basename(index).startswith("next-index-")
+    check_only = check_only or partial
     with tempfile.TemporaryDirectory() as folder:
         copy = os.path.join(os.path.realpath(folder), "staged")
         git_bytes("checkout-index", "-a", f"--prefix={copy}/")
