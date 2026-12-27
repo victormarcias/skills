@@ -29,7 +29,7 @@ jobs:
         uses: the-pr-agent/pr-agent@e673a02076ce09a4726c3d0c3cc85780e59ca52b
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          config.model: "deepseek/deepseek-v4-flash"
+          config.model: "deepseek/deepseek-flash"
           config.fallback_models: '["deepseek/deepseek-v4-pro"]'
           DEEPSEEK.KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           github_action_config.pr_actions: '["opened", "reopened", "ready_for_review", "synchronize"]'
