@@ -535,6 +535,82 @@ class FailureTest(Case):
         self.assertEqual(self.state(), before)
 
 
+class PathTest(Case):
+    def refused(self, *args: str) -> None:
+        """The command fails, leaving the outside folder and Git as they were."""
+        outside = self.tmp / "outside"
+        outside.mkdir(exist_ok=True)
+
+        def seen() -> dict[str, bytes]:
+            found = sorted(outside.rglob("*"))
+            return {str(p): p.read_bytes() if p.is_file() else b"" for p in found}
+
+        before = (seen(), git(self.repo, "config", "--local", "--list"))
+        self.addon(*args, code=1)
+        after = (seen(), git(self.repo, "config", "--local", "--list"))
+        self.assertEqual(after, before)
+
+    def test_refuses_unsafe_recorded_paths(self) -> None:
+        put(self.tmp / "outside", "kept\n")
+        digest = base64.b64encode(hashlib.sha256(b"kept\n").digest()).decode()
+        self.make("plain", {"plain.txt": "plain\n"})
+        for name in (
+            "../outside",
+            "..\\outside",
+            str(self.tmp / "outside"),
+            "C:outside",
+            "a/C:/outside",
+            ".. /outside",
+            ".git/config",
+            ".GIT/config",
+            "",
+        ):
+            entry = {"version": "1.0.0", "files": {name: f"sha256-{digest}"}}
+            space = {"schemaVersion": 1, "addons": {"plain": entry}}
+            put(self.repo / "addons.json", json.dumps({"victormarcias": space}))
+            for command in ("install", "remove"):
+                with self.subTest(name=name, command=command):
+                    output = self.addon(command, "plain", code=1)
+                    self.assertIn("unsafe path", output)
+                    self.assertEqual((self.tmp / "outside").read_text(), "kept\n")
+
+    def test_refuses_symlinked_folders(self) -> None:
+        outside = self.tmp / "outside"
+        outside.mkdir()
+        for name in (".githooks", "tools", ".githooks/pre-commit.d"):
+            with self.subTest(name=name):
+                link = self.repo / name
+                link.parent.mkdir(exist_ok=True)
+                link.symlink_to(outside, target_is_directory=True)
+                self.refused("install", "demo")
+                link.unlink()
+                self.assertFalse((self.repo / "addons.json").exists())
+
+    def test_refuses_a_symlinked_addons_json(self) -> None:
+        put(self.tmp / "outside" / "addons.json", "{}\n")
+        link = self.repo / "addons.json"
+        for target in ("addons.json", "missing.json"):
+            with self.subTest(target=target):
+                link.symlink_to(self.tmp / "outside" / target)
+                self.refused("install", "demo")
+                link.unlink()
+
+    def test_refuses_to_remove_through_a_symlink(self) -> None:
+        self.addon("install", "demo")
+        (self.tmp / "outside").mkdir()
+        (self.repo / "tools").rename(self.tmp / "outside" / "tools")
+        (self.repo / "tools").symlink_to(self.tmp / "outside" / "tools")
+        self.refused("remove", "demo")
+        self.assertTrue((self.repo / DEMO_HOOK).is_file())
+
+    def test_refuses_to_move_previous_hooks_through_a_symlink(self) -> None:
+        (self.tmp / "outside").mkdir()
+        git(self.repo, "config", "core.hooksPath", ".githooks")
+        put(self.repo / ".githooks" / "commit-msg", hook("old"), 0o755)
+        (self.repo / ".githooks" / "previous").symlink_to(self.tmp / "outside")
+        self.refused("install", "demo", "--join", "commit-msg")
+
+
 class IndependenceTest(Case):
     def test_works_without_the_skill(self) -> None:
         self.addon("install", "demo")

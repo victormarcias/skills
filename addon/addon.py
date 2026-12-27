@@ -24,7 +24,7 @@ import stat
 import subprocess
 import sys
 from dataclasses import dataclass, field
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, cast
 
 SKILL = Path(__file__).resolve().parent
@@ -175,11 +175,42 @@ def used_events(root: Path, entries: dict[str, Any]) -> set[str]:
     return found
 
 
+# Paths
+
+
+def is_unsafe(name: str) -> bool:
+    """Whether a path could mean something other than a file of the repo, on any
+    system."""
+    path = PurePosixPath(name)
+    # Windows also splits on backslashes and has drives and streams.
+    if "\\" in name or ":" in name or PureWindowsPath(name).drive:
+        return True
+    if path.is_absolute() or not path.parts:
+        return True
+    # Windows drops the dots and spaces that end a name. This covers `..` too.
+    return any(p.casefold() == ".git" or p.endswith((".", " ")) for p in path.parts)
+
+
+def repo_path(root: Path, name: str) -> Path:
+    """Where a path of the repo is, when reading or changing it stays inside."""
+    if is_unsafe(name):
+        raise Failure(f"{name} is an unsafe path.")
+    path = root
+    for part in PurePosixPath(name).parts:
+        path /= part
+        if path.is_symlink():
+            raise Failure(f"{name} goes through a symlink.")
+    # Other kinds of links only show when resolved.
+    if not path.resolve().is_relative_to(root.resolve()):
+        raise Failure(f"{name} leads out of the repo.")
+    return path
+
+
 # addons.json
 
 
 def read_manifest(root: Path) -> dict[str, Any]:
-    path = root / MANIFEST
+    path = repo_path(root, MANIFEST)
     if not path.is_file():
         return {}
     try:
@@ -200,8 +231,7 @@ def entries_of(manifest: dict[str, Any]) -> dict[str, Any]:
         entries = cast("dict[str, Any]", dict(space["addons"]))
         for entry in entries.values():
             for name in cast("dict[str, str]", dict(entry["files"])):
-                path = PurePosixPath(name)
-                if path.is_absolute() or {"..", ".git"} & set(path.parts):
+                if is_unsafe(name):
                     raise Failure(f"{MANIFEST} has an unsafe path: {name}")
     except (KeyError, TypeError, ValueError) as error:
         raise Failure(f"{MANIFEST} does not have the expected shape.") from error
@@ -514,16 +544,16 @@ class Plan:
 
 
 def regular_file(root: Path, name: str) -> Path | None:
-    path = root / name
-    if path.is_symlink() or (path.exists() and not path.is_file()):
+    path = repo_path(root, name)
+    if path.exists() and not path.is_file():
         raise Failure(f"{name} is not a regular file.")
     return path if path.is_file() else None
 
 
 def only_holds(root: Path, name: str, deletes: list[str]) -> bool:
     """Whether it is a folder that goes away with the files to delete."""
-    folder = root / name
-    if folder.is_symlink() or not folder.is_dir():
+    folder = repo_path(root, name)
+    if not folder.is_dir():
         return False
     held = {p.relative_to(root).as_posix() for p in folder.rglob("*") if not p.is_dir()}
     return bool(held) and held <= set(deletes)
@@ -735,6 +765,9 @@ def save_manifest(tx: Transaction, root: Path, manifest: dict[str, Any]) -> None
 
 
 def apply(root: Path, plan: Plan, manifest: dict[str, Any]) -> None:
+    # Every path is checked before the first change.
+    for name in (*plan.deletes, *plan.writes, MANIFEST):
+        repo_path(root, name)
     tx = Transaction()
     try:
         save_config(tx, root)

@@ -80,3 +80,4 @@ After an install, follow the addon's `ADDON.md`. Leave the changes uncommitted.
 
 `addons.json`, at the root, records each addon's version and the hash of every
 file it wrote. `.githooks/README.md` says how to turn the hooks on in a clone.
+The script fails on a path that leaves the repo or goes through a symlink.
