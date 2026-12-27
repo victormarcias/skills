@@ -49,6 +49,10 @@ folder one level down, such as `code-pipeline/`:
 └── README.md   # a short summary for people skimming the repo
 ```
 
+A plugin lives in `plugins/<plugin>/`, with its skills in
+`skills/<skill>/` inside it, and is listed in `.claude-plugin/marketplace.json`.
+Plugin skills are installed with the plugin, not linked.
+
 Every skill has both files. The README summarizes; the instructions live only in
 `SKILL.md`. Everything here is written in English.
 

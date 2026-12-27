@@ -22,7 +22,10 @@ conventions.
 
 2. For each `modified <path> <source>` line, the repo's file differs from the
    installed one. Show `diff <path> <source>` and ask whether to replace it.
-   Then run the command again with `--replace <path>` for each yes.
+   `modified-hook <path>` means the agent hook was edited: show it and ask.
+   `obsolete <path>` is an edited file that is no longer shipped: ask whether
+   to delete it. Then run the command again with `--replace <path>` for each
+   yes.
 3. On `hooks-taken <folder>`, the repo already has Git hooks. Ask whether to
    add the linters to them. With a yes, add these calls to the hooks in that
    folder, creating the missing ones as executable `sh` scripts:
@@ -33,10 +36,18 @@ conventions.
    The push hook reads standard input. A hook that also reads it saves it to
    a file first and gives a copy to each reader.
 
+   On `hooks-shared <folder>`, the hooks in place also serve other repos:
+   never edit them. Ask whether to run
+   `git config core.hooksPath tools/linters/hooks`, which turns the shared
+   ones off in this repo.
+
 4. Install the JS tools: `npm ci --prefix tools/linters`. Make sure
    `node_modules/` is in `.gitignore`.
 5. Run `tools/linters/lint.py --all` and report how many files have problems.
    Fix them only with a yes: the commit hook checks each staged file whole.
+
+If it says a file is not valid JSON, nothing was changed: show the error and
+stop.
 
 Ruff, Pyright and ShellCheck come from the machine. When one is missing, the
 linter says how to install it.

@@ -2,16 +2,16 @@
 """Installs the linters into the repo of the current directory, or removes them.
 
 Usage: plugin.py add [--replace <path>]...
-       plugin.py remove [--also <path>]... [--yes]
+       plugin.py remove [--also <path>]... [--keep <path>]... [--yes]
 
 `add` copies the files next to this script into tools/linters/, registers the
 agent hook and points Git to the hooks. It writes a manifest with the plugin
 version and the hash of each file. A file changed since then is reported as
 `modified` and kept, unless named with --replace.
 
-`remove` takes out what the manifest lists, keeping modified files unless named
-with --also. Without a manifest, it only lists what it would remove, unless
---yes is given.
+`remove` takes out what the manifest lists. Each modified file has to be named
+with --also (delete it) or --keep (leave it), or nothing is removed. Without a
+manifest, it only lists what it would remove, unless --yes is given.
 """
 
 from __future__ import annotations
@@ -77,19 +77,35 @@ def write_json(path: Path, data: dict[str, Any]) -> None:
 
 
 def post_tool_use(settings: dict[str, Any]) -> list[Any]:
-    hooks = cast("dict[str, Any]", settings.setdefault("hooks", {}))
-    return cast("list[Any]", hooks.setdefault("PostToolUse", []))
+    hooks = cast("dict[str, Any]", settings.get("hooks", {}))
+    return cast("list[Any]", hooks.get("PostToolUse", []))
 
 
-def has_agent_hook() -> bool:
-    return AGENT_HOOK in post_tool_use(read_json(SETTINGS))
+def runs_linter(hook: dict[str, Any]) -> bool:
+    return f"{TARGET}/lint.py" in str(hook.get("command", ""))
+
+
+def agent_entries(settings: dict[str, Any]) -> list[dict[str, Any]]:
+    """The hook entries that run the installed linter, edited or not."""
+    entries = cast("list[dict[str, Any]]", post_tool_use(settings))
+    return [e for e in entries if any(runs_linter(h) for h in e.get("hooks", []))]
+
+
+def drop_agent_hook(settings: dict[str, Any]) -> None:
+    """Takes the linter out, keeping any other hook that shares its entry."""
+    entries = cast("list[dict[str, Any]]", post_tool_use(settings))
+    for entry in agent_entries(settings):
+        entry["hooks"] = [h for h in entry["hooks"] if not runs_linter(h)]
+        if not entry["hooks"]:
+            entries.remove(entry)
 
 
 def save_settings(settings: dict[str, Any]) -> None:
     """Writes the settings, or deletes the file when nothing is left in it."""
-    if not settings["hooks"]["PostToolUse"]:
-        del settings["hooks"]["PostToolUse"]
-    if not settings["hooks"]:
+    hooks = cast("dict[str, Any]", settings.get("hooks", {}))
+    if not hooks.get("PostToolUse", True):
+        del hooks["PostToolUse"]
+    if not settings.get("hooks", True):
         del settings["hooks"]
     if not settings:
         SETTINGS.unlink()
@@ -99,29 +115,44 @@ def save_settings(settings: dict[str, Any]) -> None:
     subprocess.run([str(SOURCE / "lint.py"), str(SETTINGS)], capture_output=True)
 
 
-def add_agent_hook() -> None:
+def add_agent_hook(recorded: object, replace: bool) -> None:
+    """Adds or updates the agent hook. An edited one is kept unless replaced."""
     settings = read_json(SETTINGS)
-    entries = post_tool_use(settings)
-    if AGENT_HOOK not in entries:
-        entries.append(AGENT_HOOK)
-        save_settings(settings)
+    found = agent_entries(settings)
+    if found == [AGENT_HOOK]:
+        return
+    if found and found != [recorded] and not replace:
+        print(f"modified-hook {SETTINGS}")
+        return
+    drop_agent_hook(settings)
+    hooks = cast("dict[str, Any]", settings.setdefault("hooks", {}))
+    cast("list[Any]", hooks.setdefault("PostToolUse", [])).append(AGENT_HOOK)
+    save_settings(settings)
 
 
-def add_git_hooks() -> bool:
-    """Points Git to the hooks. False when other hooks are already in place."""
+def add_git_hooks() -> None:
+    """Points Git to the hooks, or reports the hooks already in place."""
     current = git("config", "--get", "core.hooksPath")
+    if current == HOOKS:
+        return
     if current:
-        return current == HOOKS
+        scope = git("config", "--show-scope", "--get", "core.hooksPath").split()[0]
+        inside = Path(current).expanduser().resolve().is_relative_to(Path.cwd())
+        kind = "taken" if scope in ("local", "worktree") and inside else "shared"
+        print(f"hooks-{kind} {current}")
+        return
     default = Path(git("rev-parse", "--git-path", "hooks"))
-    if any((default / name).is_file() for name in ("pre-commit", "pre-push")):
-        return False
+    if default.is_dir() and any(f.suffix != ".sample" for f in default.iterdir()):
+        print(f"hooks-taken {default}")
+        return
     git("config", "core.hooksPath", HOOKS)
-    return True
 
 
 def add(replace: list[str]) -> None:
-    old = cast("dict[str, str]", read_json(MANIFEST).get("files", {}))
+    manifest = read_json(MANIFEST)
+    old = cast("dict[str, str]", manifest.get("files", {}))
     files: dict[str, str] = {}
+    shipped = {str(TARGET / relative) for relative in payload()}
     for relative in payload():
         source, target = SOURCE / relative, TARGET / relative
         name = str(target)
@@ -140,50 +171,60 @@ def add(replace: list[str]) -> None:
     for name, recorded in old.items():
         # Files an earlier version installed and this one no longer ships.
         path = Path(name)
-        if name not in files and path.is_file() and digest(path) == recorded:
-            if path.relative_to(TARGET) not in payload():
-                path.unlink()
-                print(f"removed {name}")
-    add_agent_hook()
-    joined = add_git_hooks()
-    if not joined:
-        print(f"hooks-taken {git('config', '--get', 'core.hooksPath') or '.git'}")
+        if name in shipped or not path.is_file():
+            continue
+        if digest(path) == recorded or name in replace:
+            path.unlink()
+            print(f"removed {name}")
+        else:
+            files[name] = recorded
+            print(f"obsolete {name}")
+    add_agent_hook(manifest.get("agentHook"), str(SETTINGS) in replace)
+    add_git_hooks()
     version = read_json(PLUGIN / ".claude-plugin/plugin.json")["version"]
-    write_json(MANIFEST, {"plugin": "linters", "version": version, "files": files})
+    write_json(
+        MANIFEST,
+        {
+            "plugin": "linters",
+            "version": version,
+            "files": files,
+            "agentHook": AGENT_HOOK,
+        },
+    )
 
 
-def remove(also: list[str], confirmed: bool) -> None:
+def remove(also: list[str], keep: list[str], confirmed: bool) -> None:
     manifest = read_json(MANIFEST)
     recorded = cast("dict[str, str]", manifest.get("files", {}))
     names = list(recorded) or [str(TARGET / f) for f in payload()]
     present = [name for name in names if Path(name).is_file()]
+    settings = read_json(SETTINGS)
     ours = git("config", "--get", "core.hooksPath") == HOOKS
     if not manifest and not confirmed:
         for name in present:
             print(f"would-remove {name}")
-        if has_agent_hook():
+        if agent_entries(settings):
             print(f"would-remove agent hook in {SETTINGS}")
         if ours:
             print("would-remove core.hooksPath")
         return
-    kept = False
-    for name in present:
-        path = Path(name)
-        if manifest and digest(path) != recorded[name] and name not in also:
+    # Nothing is removed until every modified file has an answer: a partial
+    # removal would leave hooks calling files that are gone.
+    undecided = [
+        name
+        for name in present
+        if manifest and digest(Path(name)) != recorded[name] and name not in also + keep
+    ]
+    if undecided:
+        for name in undecided:
             print(f"modified {name}")
-            kept = True
-            continue
-        path.unlink()
-        print(f"removed {name}")
-    # Kept files stay in the manifest, so a later run still knows them.
-    if kept:
-        left = {n: h for n, h in recorded.items() if Path(n).is_file()}
-        write_json(MANIFEST, {**manifest, "files": left})
         return
-    settings = read_json(SETTINGS)
-    entries = post_tool_use(settings)
-    if AGENT_HOOK in entries:
-        entries.remove(AGENT_HOOK)
+    for name in present:
+        if name not in keep:
+            Path(name).unlink()
+            print(f"removed {name}")
+    if agent_entries(settings):
+        drop_agent_hook(settings)
         save_settings(settings)
         print(f"removed agent hook in {SETTINGS}")
     if ours:
@@ -208,16 +249,28 @@ def main() -> int:
     parser.add_argument("command", choices=("add", "remove"))
     parser.add_argument("--replace", action="append", default=[])
     parser.add_argument("--also", action="append", default=[])
+    parser.add_argument("--keep", action="append", default=[])
     parser.add_argument("--yes", action="store_true")
     args = parser.parse_args()
     top = git("rev-parse", "--show-toplevel")
     if not top or Path(top) != Path.cwd().resolve():
         print("Run from the root of a Git repo.", file=sys.stderr)
         return 1
+    # Checked before writing anything, so a bad file never leaves half a change.
+    for path in (SETTINGS, MANIFEST):
+        try:
+            read_json(path)
+        except json.JSONDecodeError as error:
+            print(f"{path} is not valid JSON: {error}", file=sys.stderr)
+            return 1
     if args.command == "add":
         add(cast("list[str]", args.replace))
     else:
-        remove(cast("list[str]", args.also), cast("bool", args.yes))
+        remove(
+            cast("list[str]", args.also),
+            cast("list[str]", args.keep),
+            cast("bool", args.yes),
+        )
     return 0
 
 

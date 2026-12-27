@@ -1,7 +1,7 @@
 #!/bin/sh
 # Blocks the commit when the linter finds problems in the staged content.
-# Shared by every repo that has no core.hooksPath of its own. Skips forks and
-# the repos where `git config lint.hook` is false.
+# Installed by the linters plugin. Skips forks and the repos where
+# `git config lint.hook` is false.
 
 # GUI Git clients start with a short PATH
 PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
