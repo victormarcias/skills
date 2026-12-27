@@ -20,7 +20,6 @@ Victor's own agent skills.
 | [install-terminal-statusline](install-terminal-statusline/)       | `/install-terminal-statusline`: writes the status line script and registers it in `~/.claude/settings.json`, so the terminal shows project, model and tokens.                                                                                     |
 | [install-test-guardrails](code-pipeline/install-test-guardrails/) | `/install-test-guardrails`: guards the current repo against weak tests with a local pre-commit hook, mutation testing and an on-demand second opinion, asking about each incompatibility.                                                         |
 | [links](productivity/links/)                                      | `/links`: lists the APIs, consoles and admin or test pages of the current repo in the terminal, grouped and clickable.                                                                                                                            |
-| [linter](code-pipeline/linter/)                                   | `/linter`: formats and lints the changed files with one tool per language (Ruff for Python, Prettier for web and data files); also runs as a hook after every file the agent writes.                                                              |
 | [prune-stale-branches](productivity/prune-stale-branches/)        | `/prune-stale-branches`: deletes the local branches whose upstream was deleted on the remote, in the current repo or in all with `all`, and shows the script's output with each hash.                                                             |
 | [printable](printable/)                                           | `/printable`: turns a file (slideshow, doc, PDF) into an ink-saving PDF for a black and white laser printer, without sending anything to the printer.                                                                                             |
 | [project-diagram](documentation/project-diagram/)                 | `/project-diagram`: draws a holistic architecture diagram of the current repo, colored by module type, with arrows from input to output.                                                                                                          |
@@ -30,6 +29,14 @@ Victor's own agent skills.
 | [scaffolding](productivity/scaffolding/)                          | `/scaffolding`: orders a project's folders, following the framework's conventions, after you approve the move plan.                                                                                                                               |
 | [second-opinion](code-pipeline/second-opinion/)                   | `/second-opinion`: sends the uncommitted changes to an external reviewer that answers as a skeptic, after listing the files that would leave the machine.                                                                                         |
 | [verbose](productivity/verbose/)                                  | `/verbose N`: lists what was done in the last N messages of the session, as a table of steps; `full` adds calls, output, times and tokens.                                                                                                        |
+
+## Plugins
+
+A plugin is installed per project and brings two skills, `add` and `remove`.
+
+| Plugin                      | What it does                                                |
+| --------------------------- | ----------------------------------------------------------- |
+| [linters](plugins/linters/) | One standard linter and formatter per language, with hooks. |
 
 ## Layout
 

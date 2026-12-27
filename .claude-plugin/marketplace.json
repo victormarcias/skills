@@ -1,0 +1,12 @@
+{
+  "name": "victor-skills",
+  "description": "Plugins installed per project.",
+  "owner": { "name": "Victor Marcias" },
+  "plugins": [
+    {
+      "name": "linters",
+      "source": "./plugins/linters",
+      "description": "One standard linter and formatter per language, with hooks."
+    }
+  ]
+}

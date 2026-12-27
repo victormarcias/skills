@@ -11,11 +11,11 @@ metadata:
 The barrier has three gates. The user decides at each one; the agent never
 lowers one on its own.
 
-| Gate           | When                                | Checks                                |
-| -------------- | ----------------------------------- | ------------------------------------- |
-| Commit hook    | every commit, local, no AI          | `lint --check`, test linter and tests |
-| Second opinion | on demand, before a commit          | `/second-opinion`                     |
-| Mutation       | every push, local, and pull request | score above the floor                 |
+| Gate           | When                                | Checks                |
+| -------------- | ----------------------------------- | --------------------- |
+| Commit hook    | every commit, local, no AI          | test linter and tests |
+| Second opinion | on demand, before a commit          | `/second-opinion`     |
+| Mutation       | every push, local, and pull request | score above the floor |
 
 Run from the repo's root. Leave everything uncommitted.
 
@@ -28,10 +28,8 @@ package manifests, config shared with application code, and `AGENTS.md`.
 Stop if it is not a git repo, is a fork, or holds neither JavaScript /
 TypeScript nor Python. Find out: languages, package manager, test runner,
 existing tests and whether they pass, linter, `core.hooksPath` and hook
-managers, workflows, GitHub remote and visibility, uncommitted changes in files
-this install touches, and what `lint --check` reports on the tracked files. The
-hook checks each staged file whole, so an old problem in a file blocks the next
-commit that touches it. Then read [js.md](js.md), [python.md](python.md) or
+managers, workflows, GitHub remote and visibility and uncommitted changes in
+files this install touches. Then read [js.md](js.md), [python.md](python.md) or
 both.
 
 Done when each item above has an answer.
@@ -47,8 +45,6 @@ healthier alternative whenever one exists, even if nobody asked. Typical ones:
 - another test runner or assertion library than the rules name: migrate, or keep
   it and adapt the rules
 - failing tests: fix first, or stop
-- files that already fail `lint --check`: fix them, or leave them and accept
-  blocked commits
 - code that must be renamed, converted or restyled before the tools can check
   it: do it as a prerequisite, or leave that code unguarded
 - an existing hook manager or `core.hooksPath`: join it, or replace it
@@ -73,8 +69,7 @@ config, so once set it also runs on branches that lack the tests.
    answers. Merge with an existing section.
 3. **Hook.** Copy [pre-commit](pre-commit) to `tests/hooks/pre-commit`, fill its
    command, make it executable and run `git config core.hooksPath tests/hooks`.
-   The template already runs `lint --check` on the staged files; the `lint`
-   command is linked once per machine, see `/linter`.
+   A hook already in place keeps its checks: add them to the new one.
 4. **Mutation floor.** Add one local command that runs mutation testing, the
    same one the pull request check runs. Run it once, show the score per file,
    ask for the floor (recommended: the current score, rounded down) and make the

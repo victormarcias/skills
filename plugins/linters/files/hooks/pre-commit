@@ -31,5 +31,5 @@ cp "$index" "$index_copy" || exit 1
 export GIT_DIR="$git_dir" GIT_WORK_TREE="$staged" GIT_INDEX_FILE="$index_copy"
 cd "$staged" || exit 1
 xargs -0 "$lint" --check <"$list" && exit 0
-echo "Commit blocked by the linter: run /linter on these files." >&2
+echo "Commit blocked by the linter: run tools/linters/lint.py on them." >&2
 exit 1

@@ -39,6 +39,8 @@ PRETTIER = {
     ".yaml",
 }
 LINE_WIDTH = 80
+# Folders a plugin writes: their files are left as installed.
+VENDORED = re.compile(r"/(tools/linters|\.plugins)/")
 MINIFIED = re.compile(r"\.min\.(js|mjs|css)$")
 LINK_DEFINITION = re.compile(r"\[[^\]]+\]: \S+$")
 # Zero width joiner and variation selectors.
@@ -322,8 +324,10 @@ def lint_shell(path: str) -> str | None:
 
 
 def lint(path: str) -> str | None:
-    # Minified files are built by others: nothing to fix by hand.
+    # Minified and installed files are built by others: nothing to fix by hand.
     if not os.path.isfile(path) or MINIFIED.search(path):
+        return None
+    if VENDORED.search(os.path.abspath(path)):
         return None
     ext = os.path.splitext(path)[1]
     if ext in (".py", ".pyi"):

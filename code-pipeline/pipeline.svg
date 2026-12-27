@@ -85,7 +85,7 @@
   <rect class="check" x="35" y="216" width="170" height="54" rx="8"/>
   <rect class="check" x="35" y="284" width="170" height="54" rx="8"/>
   <g class="name n-check" text-anchor="middle">
-    <text x="120" y="102">linter</text>
+    <text x="120" y="102">linters</text>
     <text x="120" y="170">readable-docstrings</text>
     <text x="120" y="238">readable-markdowns</text>
     <text x="120" y="306">install-test-guardrails</text>

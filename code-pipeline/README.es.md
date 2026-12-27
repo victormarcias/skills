@@ -8,12 +8,12 @@ request.
 
 ## Etapas
 
-| Etapa   | Dónde                     | Skills                                                                                                                                                                                                                                   |
-| ------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Checks  | pre-commit y pull request | [linter](linter/), [readable-docstrings](readable-docstrings/), [readable-markdowns](readable-markdowns/), [install-test-guardrails](install-test-guardrails/), [install-pr-agent](install-pr-agent/), [second-opinion](second-opinion/) |
-| Commit  | local                     | [install-gitflow](install-gitflow/), [commit](commit/)                                                                                                                                                                                   |
-| Release | `main`                    | [release](release/)                                                                                                                                                                                                                      |
-| Deploy  | hosting                   | [install-firebase](install-firebase/)                                                                                                                                                                                                    |
+| Etapa   | Dónde                     | Skills                                                                                                                                                                                                                                                |
+| ------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Checks  | pre-commit y pull request | [linters](../plugins/linters/), [readable-docstrings](readable-docstrings/), [readable-markdowns](readable-markdowns/), [install-test-guardrails](install-test-guardrails/), [install-pr-agent](install-pr-agent/), [second-opinion](second-opinion/) |
+| Commit  | local                     | [install-gitflow](install-gitflow/), [commit](commit/)                                                                                                                                                                                                |
+| Release | `main`                    | [release](release/)                                                                                                                                                                                                                                   |
+| Deploy  | hosting                   | [install-firebase](install-firebase/)                                                                                                                                                                                                                 |
 
 ## Checks
 
@@ -21,21 +21,21 @@ Tres pasos revisan un cambio, del más barato y objetivo al más subjetivo. Los
 pasos 1 y 2 dan una respuesta clara: un problema es un defecto a corregir. El
 paso 3 solo aconseja, y el usuario decide.
 
-| Paso             | Corre                     | Skill                                                                                                     | Resultado                    | Revisa                             |
-| ---------------- | ------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------- | ---------------------------------- |
-| 1 Lenguaje       | pre-commit                | [linter](linter/), [readable-docstrings](readable-docstrings/), [readable-markdowns](readable-markdowns/) | arregla y reporta            | Ruff, Pyright strict, Prettier     |
-| 2 Tests          | pre-commit y pull request | [install-test-guardrails](install-test-guardrails/)                                                       | bloquea el commit o el merge | test linter, tests, mutation score |
-| 3 Second opinion | pull request              | [second-opinion](second-opinion/)                                                                         | consejo                      | revisión escéptica del diff        |
+| Paso             | Corre                     | Skill                                                                                                                  | Resultado                    | Revisa                             |
+| ---------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ---------------------------------- |
+| 1 Lenguaje       | pre-commit                | [linters](../plugins/linters/), [readable-docstrings](readable-docstrings/), [readable-markdowns](readable-markdowns/) | arregla y reporta            | Ruff, Pyright strict, Prettier     |
+| 2 Tests          | pre-commit y pull request | [install-test-guardrails](install-test-guardrails/)                                                                    | bloquea el commit o el merge | test linter, tests, mutation score |
+| 3 Second opinion | pull request              | [second-opinion](second-opinion/)                                                                                      | consejo                      | revisión escéptica del diff        |
 
 ### Paso 1: Lenguaje (pre-commit)
 
-`/linter` formatea y lintea los archivos modificados, y revisa los tipos de
-Python en modo strict. También corre después de cada archivo que escribe el
-agente, así los problemas vuelven enseguida. El hook de pre-commit lo corre en
-modo check, que no reescribe nada y falla si un archivo necesita formato.
-`/readable-docstrings` re-wrappea los docstrings, comentarios y código
-modificados que pasan las 80 columnas, y `/readable-markdowns` hace lo mismo con
-Markdown.
+El plugin `linters` formatea y lintea los archivos de un repo, y revisa los
+tipos de Python en modo strict. También corre después de cada archivo que
+escribe el agente, así los problemas vuelven enseguida. El hook de pre-commit
+lo corre en modo check, que no reescribe nada y falla si un archivo necesita
+formato. `/readable-docstrings` re-wrappea los docstrings, comentarios y código
+modificados que pasan las 80 columnas, y `/readable-markdowns` hace lo mismo
+con Markdown.
 
 ### Paso 2: Tests (pre-commit y pull request)
 

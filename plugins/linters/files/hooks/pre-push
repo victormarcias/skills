@@ -39,7 +39,7 @@ check() {
       export GIT_INDEX_FILE="$work/index"
       cd "$copy" && sort -zu "$work/list" | xargs -0 "$lint" --check
     ) || {
-      echo "Push blocked by the linter: run /linter on these files." >&2
+      echo "Push blocked by the linter: run tools/linters/lint.py on them." >&2
       return 1
     }
   fi

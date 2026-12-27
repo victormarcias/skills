@@ -1,0 +1,6 @@
+{
+  "name": "linters",
+  "version": "1.0.0",
+  "description": "One standard linter and formatter per language, with hooks.",
+  "author": { "name": "Victor Marcias" }
+}
