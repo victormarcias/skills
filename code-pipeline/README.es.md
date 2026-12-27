@@ -8,12 +8,12 @@ request.
 
 ## Etapas
 
-| Etapa   | Dónde                     | Skills                                                                                                                                                                                                                                   |
-| ------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Checks  | pre-commit y pull request | [linter](linter/), [readable-docstrings](readable-docstrings/), [readable-markdowns](readable-markdowns/), [install-test-guardrails](install-test-guardrails/), [install-pr-agent](install-pr-agent/), [second-opinion](second-opinion/) |
-| Commit  | local                     | [install-gitflow](install-gitflow/), [commit](commit/)                                                                                                                                                                                   |
-| Release | `main`                    | [release](release/)                                                                                                                                                                                                                      |
-| Deploy  | hosting                   | [install-firebase](install-firebase/)                                                                                                                                                                                                    |
+| Etapa   | Dónde                     | Skills                                                                                                                                                                                                                         |
+| ------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Checks  | pre-commit y pull request | [linter](linter/), [readable-docstrings](readable-docstrings/), [readable-markdowns](readable-markdowns/), [install-test-guardrails](install-test-guardrails/), [addon pr-agent](../addon/), [second-opinion](second-opinion/) |
+| Commit  | local                     | [install-gitflow](install-gitflow/), [commit](commit/)                                                                                                                                                                         |
+| Release | `main`                    | [release](release/)                                                                                                                                                                                                            |
+| Deploy  | hosting                   | [install-firebase](install-firebase/)                                                                                                                                                                                          |
 
 ## Checks
 
@@ -48,7 +48,7 @@ fallen. El score tiene que quedar sobre un piso.
 
 Un reviewer de IA lee el pull request y lo comenta: diseños más simples,
 comportamiento que el cambio puede romper, tests que pasarían con basura.
-Ejemplos son PR Agent, que [install-pr-agent](install-pr-agent/) agrega a un
+Ejemplos son PR Agent, que [/addon install pr-agent](../addon/) agrega a un
 repo, y CodeRabbit. `/second-opinion` hace el mismo tipo de revisión sobre los
 cambios sin commitear. Lista los archivos primero, y los archivos secretos nunca
 se envían.

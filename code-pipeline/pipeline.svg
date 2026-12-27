@@ -110,7 +110,7 @@
   <rect class="advice" x="475" y="216" width="170" height="54" rx="8"/>
   <g class="name n-advice" text-anchor="middle">
     <text x="560" y="170">second-opinion</text>
-    <text x="560" y="238">install-pr-agent</text>
+    <text x="560" y="238">addon pr-agent</text>
   </g>
   <g class="desc" text-anchor="middle">
     <text x="560" y="188">external review of the diff</text>

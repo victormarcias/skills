@@ -735,6 +735,46 @@ class VersionTest(Case):
         self.assertEqual(unbumped(source), [])
 
 
+class PrAgentTest(Case):
+    WORKFLOW = ".github/workflows/pr_agent.yml"
+
+    def setUp(self) -> None:
+        super().setUp()
+        source = SKILL / "addons" / "pr-agent"
+        shutil.copytree(source, self.skill / "addons" / "pr-agent")
+
+    def test_installs_only_the_workflow(self) -> None:
+        self.addon("install", "pr-agent")
+        entry = self.manifest()["victormarcias"]["addons"]["pr-agent"]
+        self.assertEqual(list(entry["files"]), [self.WORKFLOW])
+        self.assertFalse((self.repo / ".githooks").exists())
+
+    def test_twice_is_the_same_as_once(self) -> None:
+        self.addon("install", "pr-agent")
+        once = self.state()
+        self.addon("install", "pr-agent")
+        self.assertEqual(self.state(), once)
+
+    def test_remove_keeps_the_other_workflows(self) -> None:
+        put(self.repo / ".github" / "workflows" / "ci.yml", "name: CI\n")
+        before = self.state()
+        self.addon("install", "pr-agent")
+        self.addon("remove", "pr-agent")
+        self.assertEqual(self.state(), before)
+
+    def test_the_workflow(self) -> None:
+        self.addon("install", "pr-agent")
+        text = (self.repo / self.WORKFLOW).read_text(encoding="utf-8")
+        self.assertIn("    name: PR Agent\n", text)
+        self.assertRegex(text, r"uses: the-pr-agent/pr-agent@[0-9a-f]{40}\n")
+        # A line of the pull request asks for more effort than the default
+        self.assertIn("'Review effort: high') && 'high'", text)
+        self.assertIn("|| 'low' }}", text)
+        for path in (SKILL / "addons" / "pr-agent").rglob("*"):
+            if path.is_file():
+                self.assertNotIn("qodo", path.read_text(encoding="utf-8").lower())
+
+
 class RepoTest(Case):
     def test_skill_files(self) -> None:
         skill = (SKILL / "SKILL.md").read_text()
@@ -748,7 +788,8 @@ class RepoTest(Case):
         self.assertIn("brew install python", skill)
         self.assertTrue((SKILL / "README.md").is_file())
         self.assertIn("| [addon](addon/)", (ROOT / "README.md").read_text())
-        self.assertEqual(list(SKILL.glob("addons/*/addon.json")), [])
+        for manifest in SKILL.glob("addons/*/addon.json"):
+            self.assertTrue((manifest.parent / "ADDON.md").is_file())
 
     @unittest.skipIf(sys.version_info < (3, 10), "needs Python 3.10")
     def test_uses_only_the_standard_library(self) -> None:

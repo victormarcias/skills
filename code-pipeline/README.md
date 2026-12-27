@@ -7,12 +7,12 @@ Local stages are quick, and the heavy ones run on the pull request.
 
 ## Stages
 
-| Stage   | Where                       | Skills                                                                                                                                                                                                                                   |
-| ------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Checks  | pre-commit and pull request | [linter](linter/), [readable-docstrings](readable-docstrings/), [readable-markdowns](readable-markdowns/), [install-test-guardrails](install-test-guardrails/), [install-pr-agent](install-pr-agent/), [second-opinion](second-opinion/) |
-| Commit  | local                       | [install-gitflow](install-gitflow/), [commit](commit/)                                                                                                                                                                                   |
-| Release | `main`                      | [release](release/)                                                                                                                                                                                                                      |
-| Deploy  | hosting                     | [install-firebase](install-firebase/)                                                                                                                                                                                                    |
+| Stage   | Where                       | Skills                                                                                                                                                                                                                         |
+| ------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Checks  | pre-commit and pull request | [linter](linter/), [readable-docstrings](readable-docstrings/), [readable-markdowns](readable-markdowns/), [install-test-guardrails](install-test-guardrails/), [addon pr-agent](../addon/), [second-opinion](second-opinion/) |
+| Commit  | local                       | [install-gitflow](install-gitflow/), [commit](commit/)                                                                                                                                                                         |
+| Release | `main`                      | [release](release/)                                                                                                                                                                                                            |
+| Deploy  | hosting                     | [install-firebase](install-firebase/)                                                                                                                                                                                          |
 
 ## Checks
 
@@ -46,6 +46,6 @@ fail. The score has to stay above a floor.
 
 An AI reviewer reads the pull request and comments on it: simpler designs,
 behavior the change can break, tests that would pass on garbage. Examples are
-PR Agent, which [install-pr-agent](install-pr-agent/) adds to a repo, and
+PR Agent, which [/addon install pr-agent](../addon/) adds to a repo, and
 CodeRabbit. `/second-opinion` runs the same kind of review on the uncommitted
 changes. It lists the files first, and secret files never go.
