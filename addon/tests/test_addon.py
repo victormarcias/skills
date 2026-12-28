@@ -706,8 +706,17 @@ def committed_files(folder: Path, commit: str) -> dict[str, tuple[bool, str]]:
     return found
 
 
-def semver(text: str) -> tuple[int, ...]:
-    return tuple(int(part) for part in str(json.loads(text)["version"]).split("."))
+def semver(text: str) -> tuple[list[int], bool, list[tuple[bool, int, str]]]:
+    """The precedence of the version, as SemVer 2.0.0 orders it."""
+    # Build metadata does not count, and a pre-release comes before its release
+    version = str(json.loads(text)["version"]).split("+")[0]
+    core, dash, pre = version.partition("-")
+    # Numbers compare by value and come before words
+    parts = [
+        (not part.isdigit(), int(part) if part.isdigit() else 0, part)
+        for part in (pre.split(".") if dash else [])
+    ]
+    return [int(part) for part in core.split(".")], not dash, parts
 
 
 def unbumped(skill: Path) -> list[str] | None:
@@ -794,6 +803,28 @@ class VersionTest(Case):
         self.assertEqual(unbumped(source), [])
         self.commit_all(source)
         self.assertEqual(unbumped(source), [])
+
+    def test_orders_versions_as_semver_does(self) -> None:
+        ordered = (
+            "1.0.0-alpha",
+            "1.0.0-alpha.1",
+            "1.0.0-alpha.beta",
+            "1.0.0-beta.2",
+            "1.0.0-beta.11",
+            "1.0.0-rc-1",
+            "1.0.0",
+            "1.0.1-rc.1",
+            "1.0.1",
+            "1.2.0",
+            "1.10.0",
+        )
+        keys = [semver(json.dumps({"version": version})) for version in ordered]
+        for index in range(1, len(ordered)):
+            with self.subTest(version=ordered[index]):
+                self.assertLess(keys[index - 1], keys[index])
+        self.assertEqual(
+            semver('{"version": "1.0.0+build-5"}'), semver('{"version": "1.0.0"}')
+        )
 
     def test_the_check_itself(self) -> None:
         source = self.source()
