@@ -1,4 +1,4 @@
-# skills
+# <img src="favicon.png" alt="" width="32" height="32"> skills
 
 Victor's own agent skills.
 
