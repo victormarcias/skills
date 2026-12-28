@@ -4,7 +4,8 @@
 Usage: lint.py <file>..., lint.py --all (every tracked file of the repo in
 the current directory, none in a fork), or as a PostToolUse hook (payload on
 stdin). With --check first, nothing is rewritten: a file that needs formatting
-is reported as a problem.
+is reported as a problem. lint.py --staged is for a pre-commit hook: it formats
+the staged content and stages the result.
 Python goes through Ruff (format, then check) and Pyright (strict). JS and TS go
 through ESLint. Markdown goes through Prettier, which keeps the line breaks, and
 changed lines that are too long are reported, except in forks. Other web and
@@ -344,7 +345,107 @@ def tracked_files() -> list[str]:
         return []
     top = run(["git", "rev-parse", "--show-toplevel"]).stdout.strip()
     files = run(["git", "-C", top, "ls-files"]).stdout.splitlines()
-    return [os.path.join(top, name) for name in files]
+    paths = [os.path.join(top, name) for name in files]
+    # A tracked file may be deleted in the working tree
+    return [path for path in paths if os.path.lexists(path)]
+
+
+def edited_file() -> list[str]:
+    """The file of a hook's payload. Empty without a payload."""
+    text = "" if sys.stdin.isatty() else sys.stdin.read()
+    if not text.strip():
+        return []
+    payload = cast("dict[str, Any]", json.loads(text))
+    tool_input = cast("dict[str, Any]", payload.get("tool_input") or {})
+    return [str(tool_input.get("file_path", ""))]
+
+
+def git_bytes(*arguments: str, text: bytes = b"") -> bytes:
+    command = ["git", *arguments]
+    return subprocess.run(
+        command, input=text, stdout=subprocess.PIPE, check=True
+    ).stdout
+
+
+def staged_files() -> dict[str, str]:
+    """The mode of each regular file of the commit. Links are left out."""
+    changed = git_bytes("diff", "--cached", "-z", "--name-only", "--diff-filter=ACMR")
+    names = set(filter(None, changed.split(b"\0")))
+    found: dict[str, str] = {}
+    for entry in filter(None, git_bytes("ls-files", "--stage", "-z").split(b"\0")):
+        info, name = entry.split(b"\t", 1)
+        if name in names and info.startswith(b"100"):
+            found[os.fsdecode(name)] = info[:6].decode()
+    return found
+
+
+def read(path: str) -> bytes:
+    with open(path, "rb") as handle:
+        return handle.read()
+
+
+def restage(root: str, name: str, mode: str, before: bytes, after: bytes) -> None:
+    """Stages the formatted content. The working file follows, unless it has
+    changes that are not staged."""
+    blob = git_bytes("hash-object", "-w", "--stdin", f"--path={name}", text=after)
+    git_bytes("update-index", "--cacheinfo", f"{mode},{blob.decode().strip()},{name}")
+    working = os.path.join(root, name)
+    if os.path.isfile(working) and read(working) == before:
+        with open(working, "wb") as handle:
+            handle.write(after)
+
+
+def lint_staged() -> list[str]:
+    """Works on a copy of the staged content, so the rest is never touched."""
+    global check_only
+    root = os.fsdecode(git_bytes("rev-parse", "--show-toplevel")).strip()
+    os.chdir(root)
+    if is_fork(root):
+        return []
+    files = staged_files()
+    if not files:
+        return []
+    where = ("rev-parse", "--path-format=absolute")
+    git_dir = os.fsdecode(git_bytes(*where, "--git-dir")).strip()
+    index = os.fsdecode(git_bytes(*where, "--git-path", "index")).strip()
+    # A commit of only some paths uses an index of its own, and the real one
+    # would keep the old content: nothing is rewritten there
+    partial = os.path.basename(index).startswith("next-index-")
+    check_only = check_only or partial
+    with tempfile.TemporaryDirectory() as folder:
+        copy = os.path.join(os.path.realpath(folder), "staged")
+        git_bytes("checkout-index", "-a", f"--prefix={copy}/")
+        for dependencies in ("node_modules", ".venv"):
+            source = os.path.join(root, dependencies)
+            target = os.path.join(copy, dependencies)
+            if os.path.isdir(source) and not os.path.lexists(target):
+                os.symlink(source, target)
+        before = {name: read(os.path.join(copy, name)) for name in files}
+        # The linter compares the copy with HEAD to tell which lines changed
+        outside = dict(os.environ)
+        index_copy = os.path.join(folder, "index")
+        shutil.copyfile(index, index_copy)
+        os.environ.update(
+            GIT_DIR=git_dir, GIT_WORK_TREE=copy, GIT_INDEX_FILE=index_copy
+        )
+        os.chdir(copy)
+        try:
+            problems = lint_each(list(files))
+        finally:
+            os.environ.clear()
+            os.environ.update(outside)
+            os.chdir(root)
+        for name, mode in files.items():
+            after = read(os.path.join(copy, name))
+            if after != before[name]:
+                restage(root, name, mode, before[name], after)
+                print(f"Formatted {name}")
+    return problems
+
+
+def lint_each(paths: list[str]) -> list[str]:
+    found = ((path, lint(path)) for path in filter(None, paths))
+    return [f"{path}:\n{message}" for path, message in found if message]
 
 
 def main() -> int:
@@ -353,17 +454,18 @@ def main() -> int:
     if paths[:1] == ["--check"]:
         check_only = True
         paths = paths[1:]
-    if paths == ["--all"]:
+    problems: list[str] = []
+    if paths == ["--staged"]:
+        problems, paths = lint_staged(), []
+    elif paths == ["--all"]:
         paths = tracked_files()
     elif not paths:
-        payload = cast("dict[str, Any]", json.load(sys.stdin))
-        tool_input = cast("dict[str, Any]", payload.get("tool_input") or {})
-        paths = [str(tool_input.get("file_path", ""))]
-    problems: list[str] = []
-    for path in filter(None, paths):
-        message = lint(path)
-        if message:
-            problems.append(f"{path}:\n{message}")
+        paths = edited_file()
+    else:
+        # A wrong path must not pass as a clean file
+        missing = [path for path in paths if not os.path.lexists(path)]
+        problems += [f"{path}:\nThere is no such file." for path in missing]
+    problems += lint_each(paths)
     if not problems:
         return 0
     print("\n".join(problems), file=sys.stderr)

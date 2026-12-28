@@ -17,6 +17,15 @@ cd "$root" || exit 1
 work=$(mktemp -d) || exit 1
 trap 'rm -rf "$work"' EXIT
 
+existing=$work/existing
+cat >"$existing" <<'EOF' || exit 1
+#!/bin/sh
+for file; do
+  if [ -e "$file" ]; then printf '%s\0' "$file"; fi
+done
+EOF
+chmod +x "$existing" || exit 1
+
 # Checks one outgoing commit, on a copy of its files
 check() {
   commit=$1
@@ -37,9 +46,11 @@ check() {
     (
       export GIT_DIR="$git_dir" GIT_WORK_TREE="$copy"
       export GIT_INDEX_FILE="$work/index"
-      cd "$copy" && sort -zu "$work/list" | xargs -0 "$lint" --check
+      # A later commit may have deleted a file of the list
+      cd "$copy" && sort -zu "$work/list" | xargs -0 "$existing" |
+        xargs -0 "$lint" --check
     ) || {
-      echo "Push blocked by the linter: run /linter on these files." >&2
+      echo "Push blocked by the linter: fix the files above and commit them." >&2
       return 1
     }
   fi

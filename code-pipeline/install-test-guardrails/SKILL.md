@@ -11,11 +11,11 @@ metadata:
 The barrier has three gates. The user decides at each one; the agent never
 lowers one on its own.
 
-| Gate           | When                                | Checks                                |
-| -------------- | ----------------------------------- | ------------------------------------- |
-| Commit hook    | every commit, local, no AI          | `lint --check`, test linter and tests |
-| Second opinion | on demand, before a commit          | `/second-opinion`                     |
-| Mutation       | every push, local, and pull request | score above the floor                 |
+| Gate           | When                                | Checks                              |
+| -------------- | ----------------------------------- | ----------------------------------- |
+| Commit hook    | every commit, local, no AI          | `lint --staged`, test linter, tests |
+| Second opinion | on demand, before a commit          | `/second-opinion`                   |
+| Mutation       | every push, local, and pull request | score above the floor               |
 
 Run from the repo's root. Leave everything uncommitted.
 
@@ -73,8 +73,8 @@ config, so once set it also runs on branches that lack the tests.
    answers. Merge with an existing section.
 3. **Hook.** Copy [pre-commit](pre-commit) to `tests/hooks/pre-commit`, fill its
    command, make it executable and run `git config core.hooksPath tests/hooks`.
-   The template already runs `lint --check` on the staged files; the `lint`
-   command is linked once per machine, see `/linter`.
+   The template already runs `lint --staged`, which formats the staged files;
+   the `lint` command is linked once per machine, see [linter](../linter/).
 4. **Mutation floor.** Add one local command that runs mutation testing, the
    same one the pull request check runs. Run it once, show the score per file,
    ask for the floor (recommended: the current score, rounded down) and make the

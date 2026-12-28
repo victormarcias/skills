@@ -25,7 +25,8 @@ If it fails, stop without touching anything and tell the user to install Python
 
 ## 2. Run the script
 
-From the repo's root, with the path of this skill's folder:
+Read the addon's `ADDON.md` first, and follow what it says to do before an
+install or a remove. From the repo's root, with the path of this skill's folder:
 
 ```bash
 python3 -I <skill folder>/addon.py install <name>
@@ -55,7 +56,8 @@ A `removing core.hooksPath` line means a setting from outside the repo is taken
 out of that file, and `remove` does not put it back. Tell the user the value and
 the file.
 
-After an install, follow the addon's `ADDON.md`. Leave the changes uncommitted.
+When the script is done, follow what `ADDON.md` says to do after an install or a
+remove. Leave the changes uncommitted.
 
 ## Addon format
 

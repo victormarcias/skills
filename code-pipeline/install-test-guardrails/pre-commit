@@ -6,12 +6,16 @@
 PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
+# Formats what is staged. Only what it cannot fix blocks the commit
+command -v lint >/dev/null || {
+  echo "The lint command is missing: link it on this machine."
+  exit 1
+}
+lint --staged || exit 1
+
 root=$PWD
 staged=$(mktemp -d) || exit 1
-list=$(mktemp) || exit 1
-trap 'rm -rf "$staged" "$list"' EXIT
-# Separated with NUL, for names with spaces or accents
-git diff --cached -z --name-only --diff-filter=ACMR >"$list" || exit 1
+trap 'rm -rf "$staged"' EXIT
 git checkout-index -a --prefix="$staged/" || exit 1
 for deps in node_modules .venv; do
   [ -d "$root/$deps" ] && ln -s "$root/$deps" "$staged/$deps"
@@ -21,13 +25,5 @@ for var in $(git rev-parse --local-env-vars); do
   unset "$var"
 done
 cd "$staged" || exit 1
-
-if [ -s "$list" ]; then
-  command -v lint >/dev/null || {
-    echo "The lint command is missing: link it (see the linter skill)."
-    exit 1
-  }
-  xargs -0 lint --check <"$list" || exit 1
-fi
 
 sh -c '<command>'
