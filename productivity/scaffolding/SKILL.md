@@ -10,15 +10,15 @@ metadata:
 
 Orders the project in the current directory around a base layout:
 
-| Folder | Holds |
-| --- | --- |
-| `source/` | application code |
-| `scripts/` | build, deploy and maintenance scripts |
-| `assets/` | images, fonts, audio and icons the code or build uses |
-| `docs/` | documentation and the images only it shows |
-| `public/` | files served as they are, web projects only |
-| `config/` | configuration files |
-| `tests/` | tests |
+| Folder     | Holds                                                 |
+| ---------- | ----------------------------------------------------- |
+| `source/`  | application code                                      |
+| `scripts/` | build, deploy and maintenance scripts                 |
+| `assets/`  | images, fonts, audio and icons the code or build uses |
+| `docs/`    | documentation and the images only it shows            |
+| `public/`  | files served as they are, web projects only           |
+| `config/`  | configuration files                                   |
+| `tests/`   | tests                                                 |
 
 ## Rules
 

@@ -243,6 +243,19 @@ class InstallTest(Case):
                 self.assertEqual(output, "The addon.json of demo is not valid.\n")
                 self.assertEqual(self.state(), before)
 
+    def test_requires_a_semver_version(self) -> None:
+        before = self.state()
+        for version in ("1.0", "v1.0.0", "latest", "01.0.0", "1.0.0-", "1.0.0\n"):
+            with self.subTest(version=version):
+                self.make("plain", {"plain.txt": "plain\n"}, version)
+                output = self.addon("install", "plain", code=1)
+                self.assertEqual(output, "The addon.json of plain is not valid.\n")
+                self.assertEqual(self.state(), before)
+        for version in ("0.1.0", "10.20.30", "1.0.0-rc.1", "1.0.0+build.5"):
+            with self.subTest(version=version):
+                self.make("plain", {"plain.txt": "plain\n"}, version)
+                self.addon("install", "plain")
+
 
 class RemoveTest(Case):
     def test_leaves_the_repo_as_it_was(self) -> None:
@@ -677,8 +690,14 @@ class IndependenceTest(Case):
         self.assertEqual(self.ran(), "demo\n")
 
 
-def head_files(folder: Path) -> dict[str, tuple[bool, str]]:
-    listed = git(folder, "ls-tree", "-r", "-z", "HEAD", "--", "template")
+def base_commit(folder: Path) -> str:
+    """Where the branch left main: HEAD when on main, or when there is no main."""
+    found = run(folder, "git", "merge-base", "HEAD", "main")
+    return "HEAD" if found.returncode else found.stdout.strip()
+
+
+def committed_files(folder: Path, commit: str) -> dict[str, tuple[bool, str]]:
+    listed = git(folder, "ls-tree", "-r", "-z", commit, "--", "template")
     found: dict[str, tuple[bool, str]] = {}
     for line in filter(None, listed.split("\0")):
         info, name = line.split("\t", 1)
@@ -687,20 +706,30 @@ def head_files(folder: Path) -> dict[str, tuple[bool, str]]:
     return found
 
 
-def semver(text: str) -> tuple[int, ...]:
-    return tuple(int(part) for part in str(json.loads(text)["version"]).split("."))
+def semver(text: str) -> tuple[list[int], bool, list[tuple[bool, int, str]]]:
+    """The precedence of the version, as SemVer 2.0.0 orders it."""
+    # Build metadata does not count, and a pre-release comes before its release
+    version = str(json.loads(text)["version"]).split("+")[0]
+    core, dash, pre = version.partition("-")
+    # Numbers compare by value and come before words
+    parts = [
+        (not part.isdigit(), int(part) if part.isdigit() else 0, part)
+        for part in (pre.split(".") if dash else [])
+    ]
+    return [int(part) for part in core.split(".")], not dash, parts
 
 
 def unbumped(skill: Path) -> list[str] | None:
-    """Addons whose files differ from HEAD without a higher version, or None
-    when there is no Git history to compare with."""
+    """Addons whose files differ from the base of the branch without a higher
+    version, or None when there is no Git history to compare with."""
     if run(skill, "git", "rev-parse", "--verify", "HEAD").returncode:
         return None
     payload = load(SKILL / "addon.py").__dict__["payload"]
+    base = base_commit(skill)
     found: list[str] = []
     for manifest in sorted(skill.glob("addons/*/addon.json")):
         folder = manifest.parent
-        previous = run(folder, "git", "show", "HEAD:./addon.json")
+        previous = run(folder, "git", "show", f"{base}:./addon.json")
         if previous.returncode:
             continue
         now: dict[str, tuple[bool, str]] = {}
@@ -709,7 +738,7 @@ def unbumped(skill: Path) -> list[str] | None:
             executable = bool(source.stat().st_mode & stat.S_IXUSR)
             now[name] = (executable, git(folder, "hash-object", f"template/{name}"))
         higher = semver(manifest.read_text()) > semver(previous.stdout)
-        if now != head_files(folder) and not higher:
+        if now != committed_files(folder, base) and not higher:
             found.append(folder.name)
     return found
 
@@ -721,13 +750,87 @@ class VersionTest(Case):
             self.skipTest("no Git history: addon versions were not checked")
         self.assertEqual(found, [], "raise the version of these addons")
 
-    def test_the_check_itself(self) -> None:
+    def source(self) -> Path:
+        """A folder with the demo addon, not yet under Git."""
         source = self.tmp / "source"
         shutil.copytree(TESTS / "fixtures" / "demo", source / "addons" / "demo")
+        return source
+
+    def commit_all(self, repo: Path) -> None:
+        git(repo, "add", "-A")
+        git(repo, "commit", "-qm", "change")
+
+    def branch(self) -> Path:
+        """A repo on a branch just taken from main."""
+        source = self.source()
+        git(source, "init", "-q")
+        self.commit_all(source)
+        git(source, "checkout", "-qb", "feature")
+        return source
+
+    def test_one_bump_covers_the_whole_branch(self) -> None:
+        source = self.branch()
+        addon = source / "addons" / "demo"
+        put(addon / "template" / "new", "one\n")
+        put(addon / "addon.json", '{"version": "1.1.0"}')
+        self.commit_all(source)
+        put(addon / "template" / "new", "two\n")
+        self.commit_all(source)
+        self.assertEqual(unbumped(source), [])
+
+    def test_flags_a_committed_change_without_a_bump(self) -> None:
+        source = self.branch()
+        put(source / "addons" / "demo" / "template" / "new", "new\n")
+        self.commit_all(source)
+        self.assertEqual(git(source, "status", "--porcelain"), "")
+        self.assertEqual(unbumped(source), ["demo"])
+        # On main the comparison is with HEAD, which already has the change
+        git(source, "checkout", "-q", "main")
+        git(source, "merge", "-q", "feature")
+        self.assertEqual(unbumped(source), [])
+
+    def test_compares_with_where_the_branch_left_main(self) -> None:
+        source = self.branch()
+        git(source, "checkout", "-q", "main")
+        put(source / "addons" / "demo" / "template" / "new", "new\n")
+        self.commit_all(source)
+        git(source, "checkout", "-q", "feature")
+        self.assertEqual(unbumped(source), [])
+
+    def test_the_instructions_need_no_bump(self) -> None:
+        source = self.branch()
+        put(source / "addons" / "demo" / "ADDON.md", "Other instructions.\n")
+        self.assertEqual(unbumped(source), [])
+        self.commit_all(source)
+        self.assertEqual(unbumped(source), [])
+
+    def test_orders_versions_as_semver_does(self) -> None:
+        ordered = (
+            "1.0.0-alpha",
+            "1.0.0-alpha.1",
+            "1.0.0-alpha.beta",
+            "1.0.0-beta.2",
+            "1.0.0-beta.11",
+            "1.0.0-rc-1",
+            "1.0.0",
+            "1.0.1-rc.1",
+            "1.0.1",
+            "1.2.0",
+            "1.10.0",
+        )
+        keys = [semver(json.dumps({"version": version})) for version in ordered]
+        for index in range(1, len(ordered)):
+            with self.subTest(version=ordered[index]):
+                self.assertLess(keys[index - 1], keys[index])
+        self.assertEqual(
+            semver('{"version": "1.0.0+build-5"}'), semver('{"version": "1.0.0"}')
+        )
+
+    def test_the_check_itself(self) -> None:
+        source = self.source()
         self.assertIsNone(unbumped(source))
         git(source, "init", "-q")
-        git(source, "add", "-A")
-        git(source, "commit", "-qm", "demo")
+        self.commit_all(source)
         self.assertEqual(unbumped(source), [])
         put(source / "addons" / "demo" / "template" / "new", "new\n")
         self.assertEqual(unbumped(source), ["demo"])

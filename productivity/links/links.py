@@ -14,6 +14,7 @@ import subprocess
 import sys
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any, cast
 from urllib.parse import urlsplit
 
 APP = "App"
@@ -103,12 +104,12 @@ def read(path: Path) -> str:
     return "" if "\0" in text else text
 
 
-def load_json(path: Path) -> dict:
+def load_json(path: Path) -> dict[str, Any]:
     try:
-        data = json.loads(read(path) or "{}")
+        data: Any = json.loads(read(path) or "{}")
     except json.JSONDecodeError:
         return {}
-    return data if isinstance(data, dict) else {}
+    return cast("dict[str, Any]", data) if isinstance(data, dict) else {}
 
 
 def repo_files(full: bool) -> list[str]:
@@ -121,8 +122,7 @@ def named(files: list[str], name: str) -> list[Path]:
     found = [
         Path(f)
         for f in files
-        if (f == name or f.endswith(f"/{name}"))
-        and not SKIPPED_FILE.search(f)
+        if (f == name or f.endswith(f"/{name}")) and not SKIPPED_FILE.search(f)
     ]
     # A config file at the root counts even when git ignores it.
     root = Path(name)
@@ -169,8 +169,9 @@ def written_links(files: list[str], full: bool) -> Iterator[Link]:
                 host = parts.hostname or ""
             except ValueError:
                 continue
+            bare = "." not in host and host != "localhost"
             if (
-                "." not in host and host != "localhost"
+                bare
                 or "$" in url
                 or "@" in parts.netloc
                 or SECRET_QUERY.search(parts.query)
@@ -208,13 +209,17 @@ def github_links(files: list[str], full: bool) -> Iterator[Link]:
 def firebase_links(files: list[str], full: bool) -> Iterator[Link]:
     for rc in named(files, ".firebaserc"):
         config = load_json(rc.parent / "firebase.json")
-        for alias, project in load_json(rc).get("projects", {}).items():
+        projects: dict[str, str] = load_json(rc).get("projects", {})
+        for alias, project in projects.items():
             base = f"https://console.firebase.google.com/project/{project}"
             tag = f"Firebase {alias}"
             yield ADMIN, tag, f"{base}/overview"
             if "hosting" in config:
                 hosting = config["hosting"]
-                sites = hosting if isinstance(hosting, list) else [hosting]
+                sites = cast(
+                    "list[dict[str, str]]",
+                    hosting if isinstance(hosting, list) else [hosting],
+                )
                 for site in sites:
                     host = site.get("site", project)
                     yield APP, f"Hosting {alias}", f"https://{host}.web.app"
@@ -239,15 +244,17 @@ def firebase_links(files: list[str], full: bool) -> Iterator[Link]:
 
 def local_links(files: list[str]) -> Iterator[Link]:
     for path in named(files, "firebase.json"):
-        emulators = load_json(path).get("emulators", {})
+        emulators: dict[str, Any] = load_json(path).get("emulators", {})
         for name, options in emulators.items():
             if isinstance(options, dict) and "port" in options:
                 url = f"http://localhost:{options['port']}"
                 yield APP, f"Emulator {name}", url
     for path in named(files, "package.json"):
         data = load_json(path)
-        deps = data.get("dependencies", {}) | data.get("devDependencies", {})
-        scripts = " ".join(data.get("scripts", {}).values())
+        deps: dict[str, str] = data.get("dependencies", {})
+        deps |= data.get("devDependencies", {})
+        commands: dict[str, str] = data.get("scripts", {})
+        scripts = " ".join(commands.values())
         ports = re.findall(r"(?:--port[ =]|\s-p |PORT=)(\d{4,5})", scripts)
         found = ports or [str(PORTS[d]) for d in PORTS if d in deps]
         for port in found:
@@ -269,9 +276,8 @@ def vendor_links(files: list[str]) -> Iterator[Link]:
             yield ADMIN, label, url
     manifests = ("package.json", "requirements.txt", "pyproject.toml")
     templates = (".env.example", ".env.sample", ".env.template")
-    text = "\n".join(
-        read(p) for n in manifests + templates for p in named(files, n)
-    ).lower()
+    text = "\n".join(read(p) for n in manifests + templates for p in named(files, n))
+    text = text.lower()
     for prefix, (label, url) in CONSOLES.items():
         if re.search(rf"(^|[\"'@\s/_]){prefix}", text, re.M):
             yield ADMIN, label, url
@@ -289,8 +295,7 @@ def saved_links() -> Iterator[Link]:
 def main() -> None:
     full = "--full" in sys.argv
     paths = [arg for arg in sys.argv[1:] if arg != "--full"]
-    root = git("-C", paths[0] if paths else ".",
-               "rev-parse", "--show-toplevel")
+    root = git("-C", paths[0] if paths else ".", "rev-parse", "--show-toplevel")
     if not root:
         sys.exit("Not a git repository.")
     os.chdir(root)

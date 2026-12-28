@@ -61,8 +61,8 @@ for example in .env.example */.env.example; do
 done
 
 step "Function dependencies"
-config 'f.map(x => `${x.source || "functions"} ${x.runtime || "node"}`)
-  .join("\n")' | while read -r source runtime; do
+config 'f.map(x => [x.source || "functions", x.runtime || "node"]
+  .join(" ")).join("\n")' | while read -r source runtime; do
   [ -n "$source" ] || continue
   case "$runtime" in
     python*)
