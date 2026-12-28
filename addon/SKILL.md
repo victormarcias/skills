@@ -33,9 +33,11 @@ python3 -I <skill folder>/addon.py install <name>
 python3 -I <skill folder>/addon.py remove <name>
 ```
 
-Exit code 0 means done. 1 means it failed and the repo is as it was. 3 means
-nothing was changed and answers are needed: ask one multiple-choice question per
-line, then run again with every answer.
+Exit code 0 means done. 1 means it failed and the repo is as it was, except
+when the message says GitHub may be partly configured. A `remove` that fails
+while changing GitHub keeps its record: run it again. 3 means nothing was
+changed and answers are needed: ask one multiple-choice question per line, then
+run again with every answer.
 
 | Line                  | What to ask                        | Answer flag                       |
 | --------------------- | ---------------------------------- | --------------------------------- |
@@ -45,6 +47,14 @@ line, then run again with every answer.
 | `extra <path>`        | not from the addon: delete or keep | `--delete` or `--keep`            |
 | `hook <event> <path>` | join or replace                    | `--join <event>` or `--replace …` |
 | `would-remove <path>` | show the whole list: remove or not | `--yes`                           |
+
+On `remove`, an `option <name>` line is a GitHub setting that changed after the
+install. Show the whole line and ask whether to restore it, which leaves it as
+`remove` would, or keep it as it is now.
+
+| Line            | What to ask     | Answer flag                           |
+| --------------- | --------------- | ------------------------------------- |
+| `option <name>` | restore or keep | `--restore <name>` or `--keep <name>` |
 
 For each `hook` line, read the hook and say what it does. Recommend one option:
 replace it when the addon does the same or better, join it otherwise. A joined
@@ -68,6 +78,11 @@ addons/<name>/
 └── template/    # mirrors the root of the target repo
 ```
 
+- An addon either writes files, from `template/`, or changes settings of the
+  repo on GitHub, declared in the `github` key of `addon.json`: the `base`
+  branch, the `branch` that becomes the default, the merge `settings` and the
+  `ruleset`.
+
 - Everything under `template/` is copied to the same path in the repo. A file
   that starts with `#!` is made executable.
 - Its scripts and their config go together in `scripts/<name>/`. Only what Git,
@@ -82,10 +97,13 @@ addons/<name>/
   references to it. An addon does one thing and needs no other addon or skill.
 - `version` is SemVer: patch fixes something; minor adds something without
   breaking the project; major can stop the project or asks it to do something.
-  It goes up once per pull request, and only when `template/` changes.
+  It goes up once per pull request, and only when `template/` or the `github`
+  key changes.
 
 ## What the repo keeps
 
 `addons.json`, at the root, records each addon's version and the hash of every
-file it wrote. `.githooks/README.md` says how to turn the hooks on in a clone.
+file it wrote. For an addon that changes GitHub, it records the settings from
+before the first install and as the last install left them.
+`.githooks/README.md` says how to turn the hooks on in a clone.
 The script fails on a path that leaves the repo or goes through a symlink.

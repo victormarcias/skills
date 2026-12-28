@@ -7,3 +7,10 @@ modified file or a hook the repo already has.
 It writes the addon's files, `addons.json`, `.githooks/` and the repo's Git
 config. A `core.hooksPath` set outside the repo is removed from its file. It
 needs Python 3 and Git.
+
+An addon can also change the settings of the repo on GitHub, through `gh`. The
+previous ones are recorded in `addons.json`, and `remove` restores them.
+
+- `pr-agent`: a review of every pull request.
+- `gitflow`: `develop` as the default branch, the merge methods and a protected
+  `main`.

@@ -4,10 +4,12 @@
 Usage: addon.py install <name> [--overwrite <path>]... [--keep <path>]...
                                [--join <hook>]... [--replace <hook>]...
        addon.py remove <name> [--delete <path>]... [--keep <path>]... [--yes]
+                              [--restore <option>]... [--keep <option>]...
 
 An addon is a folder of `addons/`: `addon.json` holds its version and `template/`
-mirrors the repo it installs into. Exits with 3, having written nothing, when an
-answer is needed, and with 1 when it fails, leaving the repo as it was.
+mirrors the repo it installs into. An addon with a `github` key in `addon.json`
+configures the repo on GitHub and has no `template/`. Exits with 3, having
+written nothing, when an answer is needed, and with 1 when it fails.
 """
 
 from __future__ import annotations
@@ -150,6 +152,26 @@ def events_of(entries: dict[str, Any]) -> set[str]:
 class Addon:
     version: str
     files: dict[str, tuple[bytes, int]]
+    github: GitHubConfig | None = None
+
+
+@dataclass
+class GitHubConfig:
+    """How an addon leaves the repo on GitHub."""
+
+    base: str
+    branch: str
+    settings: dict[str, bool]
+    ruleset: dict[str, Any]
+
+
+def github_config(data: Any) -> GitHubConfig:
+    return GitHubConfig(
+        str(data["base"]),
+        str(data["branch"]),
+        {str(key): bool(value) for key, value in data["settings"].items()},
+        {**data["ruleset"], "name": str(data["ruleset"]["name"])},
+    )
 
 
 def payload(folder: Path) -> dict[str, tuple[bytes, int]]:
@@ -175,9 +197,13 @@ def load_addon(name: str) -> Addon | None:
         version = str(data["version"])
         if not SEMVER.fullmatch(version):
             raise ValueError(version)
-    except (ValueError, KeyError, TypeError) as error:
+        github = github_config(data["github"]) if "github" in data else None
+        files = payload(folder)
+        if github and files:
+            raise ValueError("files and GitHub settings")
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
         raise Failure(f"The addon.json of {name} is not valid.") from error
-    return Addon(version, payload(folder))
+    return Addon(version, files, github)
 
 
 def used_events(root: Path, entries: dict[str, Any]) -> set[str]:
@@ -562,6 +588,7 @@ class Answers:
     keep: set[str] = field(default_factory=set[str])
     join: set[str] = field(default_factory=set[str])
     replace: set[str] = field(default_factory=set[str])
+    restore: set[str] = field(default_factory=set[str])
 
 
 @dataclass
@@ -887,10 +914,245 @@ def ask(plan: Plan) -> int:
     return NEEDS_ANSWERS
 
 
+# GitHub settings
+
+
+def gh(*args: str, body: object = None) -> subprocess.CompletedProcess[str]:
+    try:
+        return subprocess.run(
+            ["gh", *args],
+            input=None if body is None else json.dumps(body),
+            capture_output=True,
+            text=True,
+        )
+    except FileNotFoundError as error:
+        raise Failure("gh is missing: install it and run `gh auth login`.") from error
+
+
+def gh_json(*args: str, body: object = None) -> Any:
+    """The JSON a `gh` command answers with; None when it answers nothing."""
+    result = gh(*args, body=body)
+    if result.returncode:
+        raise Failure(f"gh {' '.join(args)}: {result.stderr.strip()}")
+    return json.loads(result.stdout) if result.stdout.strip() else None
+
+
+def origin_repo() -> tuple[str, bool]:
+    """The `owner/name` of origin on GitHub, and whether it is a fork."""
+    url = git("remote", "get-url", "origin", check=False)
+    if not url:
+        raise Failure("The repo has no origin remote.")
+    found = gh_json("repo", "view", url, "--json", "isFork,nameWithOwner")
+    return str(found["nameWithOwner"]), bool(found["isFork"])
+
+
+def read_settings(slug: str, config: GitHubConfig) -> dict[str, Any]:
+    found = gh_json("api", f"repos/{slug}")
+    keys = ("default_branch", *config.settings)
+    if any(found.get(key) is None for key in keys):
+        raise Failure("GitHub hides the settings of the repo: admin access is needed.")
+    return {key: found[key] for key in keys}
+
+
+def read_rulesets(slug: str, config: GitHubConfig) -> list[Any] | None:
+    """The rulesets with the addon's name, or None when the plan has none."""
+    result = gh("api", f"repos/{slug}/rulesets?per_page=100")
+    if result.returncode:
+        if "Upgrade to GitHub" in result.stdout + result.stderr:
+            return None
+        raise Failure(f"Could not read the rulesets: {result.stderr.strip()}")
+    name = config.ruleset["name"]
+    return [found for found in json.loads(result.stdout) if found["name"] == name]
+
+
+def own_rulesets(found: list[Any] | None) -> list[Any]:
+    """Those that belong to the repo, not to its organization."""
+    return [r for r in found or [] if r.get("source_type") != "Organization"]
+
+
+def fingerprint(slug: str, rulesets: list[Any]) -> str | None:
+    """A hash of what the rulesets enforce, or None without any."""
+    keys = ("target", "enforcement", "conditions", "rules", "bypass_actors")
+    found: list[Any] = []
+    for ruleset in own_rulesets(rulesets):
+        detail = gh_json("api", f"repos/{slug}/rulesets/{ruleset['id']}")
+        found.append({key: detail.get(key) for key in keys})
+    return sri(json.dumps(found, sort_keys=True).encode()) if found else None
+
+
+def change_settings(slug: str, current: dict[str, Any], wanted: dict[str, Any]) -> None:
+    changed = {key: value for key, value in wanted.items() if current[key] != value}
+    if not changed:
+        return
+    gh_json("api", "-X", "PATCH", f"repos/{slug}", "--input", "-", body=changed)
+    for key, value in changed.items():
+        print(f"set {option_name(key)} to {json.dumps(value)}")
+
+
+def option_name(key: str) -> str:
+    return key.removeprefix("allow_").replace("_", "-")
+
+
+def record_of(entry: Any) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    """The settings before the install and as it left them."""
+    if entry is None:
+        return None
+    try:
+        record = entry["github"]
+        return dict(record["previous"]), dict(record["applied"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise Failure(f"{MANIFEST} does not have the expected shape.") from error
+
+
+def check_gitflow_repo(config: GitHubConfig) -> str:
+    """Stops before any change when the repo is not ready. Returns its slug."""
+    slug, fork = origin_repo()
+    if fork:
+        raise Failure("The repo is a fork.")
+    git("fetch", "--quiet", "--prune", "origin")
+    base, branch = config.base, config.branch
+    if not has_ref(f"refs/remotes/origin/{base}"):
+        raise Failure(f"GitHub has no {base} branch yet: push the first commit to it.")
+    # Those commits would stay behind, on a branch that takes no direct ones.
+    if has_ref(f"refs/heads/{base}") and git(
+        "rev-list", f"refs/remotes/origin/{base}..refs/heads/{base}"
+    ):
+        raise Failure(f"The local {base} has commits that are not on GitHub.")
+    if has_ref(f"refs/heads/{branch}") and not has_ref(f"refs/remotes/origin/{branch}"):
+        raise Failure(f"{branch} exists only on this machine: push it first.")
+    return slug
+
+
+def has_ref(ref: str) -> bool:
+    return bool(git("rev-parse", "--verify", "--quiet", ref, check=False))
+
+
+def check_out_branch(config: GitHubConfig) -> None:
+    """Creates the branch on GitHub when it is missing, and switches to it."""
+    base, branch = config.base, config.branch
+    if not has_ref(f"refs/remotes/origin/{branch}"):
+        source = f"refs/remotes/origin/{base}"
+        git("push", "--quiet", "origin", f"{source}:refs/heads/{branch}")
+        print(f"created {branch} from {base}")
+    if has_ref(f"refs/heads/{branch}"):
+        git("switch", "--quiet", branch)
+    else:
+        git("switch", "--quiet", "--track", "-c", branch, f"origin/{branch}")
+
+
+def save_entry(root: Path, name: str, entry: dict[str, Any] | None) -> None:
+    """Records the addon in addons.json, or takes it out."""
+    manifest = read_manifest(root)
+    entries = entries_of(manifest)
+    if entry is None:
+        entries.pop(name, None)
+    else:
+        entries[name] = entry
+    save_manifest(Transaction(), root, with_entries(manifest, entries))
+
+
+def install_github(root: Path, name: str, version: str, config: GitHubConfig) -> int:
+    entries_of(read_manifest(root))
+    slug = check_gitflow_repo(config)
+    current = read_settings(slug, config)
+    rulesets = read_rulesets(slug, config)
+    check_out_branch(config)
+    record = record_of(entries_of(read_manifest(root)).get(name))
+    wanted = {"default_branch": config.branch, **config.settings}
+    previous, applied = record or (current, {**wanted, "ruleset": None})
+
+    def save(applied: dict[str, Any]) -> None:
+        github = {"previous": previous, "applied": applied}
+        entry = {"version": version, "files": {}, "github": github}
+        save_entry(root, name, entry)
+
+    # Recorded before the first change, so that a failure can still be undone.
+    save(applied)
+    try:
+        change_settings(slug, current, wanted)
+        ruleset = config.ruleset["name"]
+        if rulesets is None:
+            print(
+                f"skipped the ruleset {ruleset}: it needs a public repo or a paid plan"
+            )
+        elif not rulesets:
+            path = f"repos/{slug}/rulesets"
+            gh_json("api", "-X", "POST", path, "--input", "-", body=config.ruleset)
+            print(f"added the ruleset {ruleset}")
+            rulesets = read_rulesets(slug, config)
+        save({**wanted, "ruleset": fingerprint(slug, rulesets or [])})
+    except Failure as error:
+        raise Failure(
+            f"{error}\nGitHub may be partly configured: run `install` again to "
+            "finish, or `remove` to go back."
+        ) from error
+    git("remote", "set-head", "origin", config.branch)
+    print(f"on {config.branch}, the default branch")
+    return 0
+
+
+def remove_github(
+    root: Path, name: str, config: GitHubConfig, answers: Answers, confirmed: bool
+) -> int:
+    record = record_of(entries_of(read_manifest(root)).get(name))
+    slug, _ = origin_repo()
+    current = read_settings(slug, config)
+    rulesets = own_rulesets(read_rulesets(slug, config))
+    previous, applied = record or ({}, {})
+    wanted: dict[str, Any] = {
+        "default_branch": config.base,
+        **{key: previous[key] for key in config.settings if key in previous},
+    }
+    questions: list[str] = []
+    for key, value in list(wanted.items()):
+        option, now = option_name(key), current[key]
+        if not record or now in (value, applied.get(key)):
+            continue
+        if option in answers.keep:
+            del wanted[key]
+        elif option not in answers.restore:
+            questions.append(
+                f"option {option}: it is {json.dumps(now)}, install left it "
+                f"{json.dumps(applied.get(key))}, remove sets {json.dumps(value)}"
+            )
+    doomed = rulesets
+    if record and rulesets and fingerprint(slug, rulesets) != applied.get("ruleset"):
+        if "ruleset" in answers.keep:
+            doomed = []
+        elif "ruleset" not in answers.restore:
+            questions.append(
+                f"option ruleset: {config.ruleset['name']} is not as install left "
+                "it, remove deletes it"
+            )
+    if not record:
+        if current["default_branch"] == config.base and not rulesets:
+            raise Failure(f"Nothing of the addon {name} is in this repo.")
+        if not confirmed:
+            print("Nothing was changed: there is no record of this addon.")
+            if current["default_branch"] != config.base:
+                print(f"would-remove default branch {current['default_branch']}")
+            if rulesets:
+                print(f"would-remove ruleset {config.ruleset['name']}")
+            return NEEDS_ANSWERS
+    if questions:
+        return ask(Plan(questions=questions))
+    change_settings(slug, current, wanted)
+    for ruleset in doomed:
+        gh_json("api", "-X", "DELETE", f"repos/{slug}/rulesets/{ruleset['id']}")
+        print(f"removed the ruleset {ruleset['name']}")
+    if wanted.get("default_branch") == config.base:
+        git("remote", "set-head", "origin", config.base, check=False)
+    save_entry(root, name, None)
+    print(f"{config.branch} is still there: no branch was deleted")
+    return 0
+
+
 def install(root: Path, name: str, answers: Answers) -> int:
     addon = load_addon(name)
     if not addon:
         raise Failure(f"There is no addon named {name}.")
+    if addon.github:
+        return install_github(root, name, addon.version, addon.github)
     manifest = read_manifest(root)
     entries = entries_of(manifest)
     had_hooks = bool(used_events(root, entries))
@@ -926,12 +1188,14 @@ def install(root: Path, name: str, answers: Answers) -> int:
 
 
 def remove(root: Path, name: str, answers: Answers, confirmed: bool) -> int:
+    addon = load_addon(name)
+    if addon and addon.github:
+        return remove_github(root, name, addon.github, answers, confirmed)
     manifest = read_manifest(root)
     entries = entries_of(manifest)
     recorded = name in entries
     if not recorded:
         # Deduced from what the addon ships and the repo holds.
-        addon = load_addon(name)
         files = {
             path: sri(data)
             for path, (data, _) in (addon.files if addon else {}).items()
@@ -976,7 +1240,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("command", choices=("install", "remove"))
     parser.add_argument("name")
-    for flag in ("--overwrite", "--delete", "--keep", "--join", "--replace"):
+    flags = ("--overwrite", "--delete", "--keep", "--join", "--replace", "--restore")
+    for flag in flags:
         parser.add_argument(flag, action="append", default=[])
     parser.add_argument("--yes", action="store_true")
     args = parser.parse_args(argv)
@@ -986,6 +1251,7 @@ def main(argv: list[str] | None = None) -> int:
         keep=set(cast("list[str]", args.keep)),
         join=set(cast("list[str]", args.join)),
         replace=set(cast("list[str]", args.replace)),
+        restore=set(cast("list[str]", args.restore)),
     )
     try:
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name) or name == "previous":

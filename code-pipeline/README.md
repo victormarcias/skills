@@ -10,7 +10,7 @@ Local stages are quick, and the heavy ones run on the pull request.
 | Stage   | Where                       | Skills                                                                                                                                 |
 | ------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | Checks  | pre-commit and pull request | [linter](linter/), [install-test-guardrails](install-test-guardrails/), [addon pr-agent](../addon/), [second-opinion](second-opinion/) |
-| Commit  | local                       | [install-gitflow](install-gitflow/), [commit](commit/)                                                                                 |
+| Commit  | local                       | [addon gitflow](../addon/), [commit](commit/)                                                                                          |
 | Release | `main`                      | [release](release/)                                                                                                                    |
 | Deploy  | hosting                     | [install-firebase](install-firebase/)                                                                                                  |
 
