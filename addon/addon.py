@@ -39,6 +39,14 @@ HOOKS = ".githooks"
 SCRIPTS = "scripts"
 IGNORED = {".DS_Store", "__pycache__"}
 NEEDS_ANSWERS = 3
+# The grammar of SemVer 2.0.0: core, then the optional pre-release and build.
+NUMBER = r"(?:0|[1-9][0-9]*)"
+PRERELEASE = rf"(?:{NUMBER}|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)"
+SEMVER = re.compile(
+    rf"{NUMBER}\.{NUMBER}\.{NUMBER}"
+    rf"(?:-{PRERELEASE}(?:\.{PRERELEASE})*)?"
+    r"(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?"
+)
 # The client-side hooks Git knows.
 GIT_HOOKS = (
     "applypatch-msg",
@@ -165,6 +173,8 @@ def load_addon(name: str) -> Addon | None:
     try:
         data: Any = json.loads((folder / "addon.json").read_text(encoding="utf-8"))
         version = str(data["version"])
+        if not SEMVER.fullmatch(version):
+            raise ValueError(version)
     except (ValueError, KeyError, TypeError) as error:
         raise Failure(f"The addon.json of {name} is not valid.") from error
     return Addon(version, payload(folder))
