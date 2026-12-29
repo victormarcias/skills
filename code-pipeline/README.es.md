@@ -13,7 +13,7 @@ mano.
 | Checks  | pre-commit, pull request y a mano | [linter](linter/), [addon mutation-testing](../addon/), [addon pr-agent](../addon/), [second-opinion](second-opinion/) |
 | Commit  | local                             | [addon gitflow](../addon/), [commit](commit/)                                                                          |
 | Release | `main`                            | [release](release/)                                                                                                    |
-| Deploy  | hosting                           | [install-firebase](install-firebase/)                                                                                  |
+| Deploy  | hosting                           | [addon firebase](../addon/)                                                                                            |
 
 ## Checks
 

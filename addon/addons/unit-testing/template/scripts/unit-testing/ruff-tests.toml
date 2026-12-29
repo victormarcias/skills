@@ -1,5 +1,0 @@
-# Lint rules of the pytest test files.
-[lint]
-select = ["PT"]
-# These reject the assertions of unittest, which pytest runs too.
-ignore = ["PT009", "PT027"]
