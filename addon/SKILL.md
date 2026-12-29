@@ -91,8 +91,8 @@ addons/<name>/
   `.gitignore` there that names them. `remove` deletes what Git ignores in that
   folder without asking.
 - A hook script goes in `template/.githooks/<event>.d/<name>`. Git's arguments
-  and input reach it. Each check goes in one hook only: `pre-commit` for what
-  takes seconds, on the files of the commit; `pre-push` for what takes longer.
+  and input reach it. A hook only runs what takes seconds, on the files of the
+  commit. Tests and anything slower go in a GitHub workflow.
 - What an addon installs works without this skill: no absolute paths and no
   references to it. An addon does one thing and needs no other addon or skill.
 - `version` is SemVer: patch fixes something; minor adds something without

@@ -1,0 +1,27 @@
+name: Unit testing
+
+# Runs the tests and checks their coverage on every pull request and on every
+# push to main and develop.
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-testing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        if: hashFiles('package.json') != ''
+        with:
+          node-version: lts/*
+      - uses: astral-sh/setup-uv@v7
+        if: hashFiles('uv.lock', 'pyproject.toml', 'requirements*.txt') != ''
+      - run: scripts/unit-testing/dependencies.sh
+      - run: python3 -I -B scripts/unit-testing/check.py coverage

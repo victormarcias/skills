@@ -2,8 +2,9 @@
 
 Guards a repo's unit tests, for Vitest, pytest and unittest. `pre-commit` lints
 the test files of the commit: a test that asserts nothing or is skipped blocks
-it. `pre-push` runs the tests of the pushed commits, and blocks when one fails,
-when there is no test or when the coverage is below the stored minimum.
+it. A GitHub workflow runs the tests of each pull request and of each push to
+`main` and `develop`. It fails when one fails, when there is no test or when the
+coverage is below the stored minimum. No local hook runs the tests.
 
 Test files follow each runner's default names: `*.test.*` and `*.spec.*` for
 Vitest, `test*.py` and `*_test.py` for Python. Vitest is read from the root
@@ -15,11 +16,17 @@ Warn the user and don't install when the repo uses none of the three runners:
 no `vitest` in the root `package.json`, no pytest configuration, dependency or
 test, and no `unittest.TestCase` test.
 
+The workflow installs the dependencies with npm, from the root `package.json`,
+and with uv, from the root `pyproject.toml` or `requirements*.txt`. When the
+repo uses another package manager, warn that the workflow won't find them, and
+ask before going on.
+
 ## After an install
 
 1. Add what is missing to the project's development dependencies, with its own
    package manager, so that the manifest and the lockfile record it. Note which
-   ones were added.
+   ones were added. A Python repo with no manifest gets a
+   `requirements-dev.txt`.
 
    | Runner   | Dependencies                                             |
    | -------- | -------------------------------------------------------- |
@@ -47,6 +54,9 @@ test, and no `unittest.TestCase` test.
    `scripts/unit-testing/coverage-floor.json`, a file to commit. When a test
    fails it stores nothing for that runner: tell the user, and run it again
    once the test passes.
+
+4. When another workflow already runs the same tests, name it and ask whether to
+   delete it: they would run twice.
 
 ## Before a remove
 

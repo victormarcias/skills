@@ -12,5 +12,7 @@ An addon can also change the settings of the repo on GitHub, through `gh`. The
 previous ones are recorded in `addons.json`, and `remove` restores them.
 
 - `pr-agent`: a review of every pull request.
+- `unit-testing`: a linter of the tests on each commit, and the tests and their
+  coverage on GitHub.
 - `gitflow`: `develop` as the default branch, the merge methods and a protected
   `main`.
