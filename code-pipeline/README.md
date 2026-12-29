@@ -1,18 +1,18 @@
 # code-pipeline
 
 Skills for the path of a change, from the working tree to a published version.
-Local stages are quick, and the heavy ones run on the pull request.
+Hooks are quick, and what is heavy runs on the pull request or by hand.
 
 ![The stages of code-pipeline and the skill of each one](pipeline.svg)
 
 ## Stages
 
-| Stage   | Where                       | Skills                                                                                                                                 |
-| ------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Checks  | pre-commit and pull request | [linter](linter/), [install-test-guardrails](install-test-guardrails/), [addon pr-agent](../addon/), [second-opinion](second-opinion/) |
-| Commit  | local                       | [addon gitflow](../addon/), [commit](commit/)                                                                                          |
-| Release | `main`                      | [release](release/)                                                                                                                    |
-| Deploy  | hosting                     | [install-firebase](install-firebase/)                                                                                                  |
+| Stage   | Where                                | Skills                                                                                                                 |
+| ------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Checks  | pre-commit, pull request and by hand | [linter](linter/), [addon mutation-testing](../addon/), [addon pr-agent](../addon/), [second-opinion](second-opinion/) |
+| Commit  | local                                | [addon gitflow](../addon/), [commit](commit/)                                                                          |
+| Release | `main`                               | [release](release/)                                                                                                    |
+| Deploy  | hosting                              | [install-firebase](install-firebase/)                                                                                  |
 
 ## Checks
 
@@ -20,11 +20,11 @@ Three steps check a change, from the cheapest and most objective to the most
 subjective. Steps 1 and 2 give a clear answer: a problem is a defect to fix.
 Step 3 only advises, and the user decides.
 
-| Step             | Runs                        | Skill                                               | Result                         | Checks                             |
-| ---------------- | --------------------------- | --------------------------------------------------- | ------------------------------ | ---------------------------------- |
-| 1 Language       | pre-commit                  | [linter](linter/)                                   | fixes and reports              | Ruff, Pyright strict, Prettier     |
-| 2 Tests          | pre-commit and pull request | [install-test-guardrails](install-test-guardrails/) | blocks the commit or the merge | test linter, tests, mutation score |
-| 3 Second opinion | pull request                | [second-opinion](second-opinion/)                   | advice                         | skeptical review of the diff       |
+| Step             | Runs         | Skill                               | Result                  | Checks                         |
+| ---------------- | ------------ | ----------------------------------- | ----------------------- | ------------------------------ |
+| 1 Language       | pre-commit   | [linter](linter/)                   | fixes and reports       | Ruff, Pyright strict, Prettier |
+| 2 Tests          | by hand      | [addon mutation-testing](../addon/) | fails below the minimum | mutation score                 |
+| 3 Second opinion | pull request | [second-opinion](second-opinion/)   | advice                  | skeptical review of the diff   |
 
 ### Step 1: Language (pre-commit)
 
@@ -34,12 +34,11 @@ fixes every file the agent writes, so problems come back right away. The
 pre-commit hook formats what is staged, and blocks the commit only on what it
 cannot fix.
 
-### Step 2: Tests (pre-commit and pull request)
+### Step 2: Tests (by hand)
 
-`/install-test-guardrails` sets up a repo so that weak tests cannot pass. The
-pre-commit hook runs the test linter and the tests. Every pull request runs
-mutation testing, which changes the code on purpose and expects the tests to
-fail. The score has to stay above a floor.
+[/addon install mutation-testing](../addon/) adds mutation testing to a repo. It
+changes the code on purpose and expects the tests to fail. One command, run by
+hand, fails when the score of a language is below its minimum.
 
 ### Step 3: Second opinion (pull request)
 

@@ -1,14 +1,16 @@
 #!/usr/bin/env -S python3 -I
 """Installs, updates and removes an addon in the repo of the current directory.
 
-Usage: addon.py install <name> [--overwrite <path>]... [--keep <path>]...
+Usage: addon.py install <name> [--language <language>]...
+                               [--overwrite <path>]... [--keep <path>]...
                                [--join <hook>]... [--replace <hook>]...
        addon.py remove <name> [--delete <path>]... [--keep <path>]... [--yes]
                               [--restore <option>]... [--keep <option>]...
 
 An addon is a folder of `addons/`: `addon.json` holds its version and `template/`
-mirrors the repo it installs into. An addon with a `github` key in `addon.json`
-configures the repo on GitHub and has no `template/`. Exits with 3, having
+mirrors the repo it installs into. Each folder of its `languages/` mirrors it
+too, and is installed only when chosen. An addon with a `github` key in
+`addon.json` configures the repo on GitHub and has no `template/`. Exits with 3, having
 written nothing, when an answer is needed, and with 1 when it fails.
 """
 
@@ -33,6 +35,7 @@ from typing import Any, cast
 
 ADDONS = Path(__file__).resolve().parent / "addons"
 TEMPLATE = "template"
+LANGUAGES = "languages"
 NAMESPACE = "victormarcias"
 SOURCE = "https://github.com/victormarcias/skills"
 SCHEMA = 1
@@ -148,11 +151,22 @@ def events_of(entries: dict[str, Any]) -> set[str]:
 # Addons
 
 
+Files = dict[str, tuple[bytes, int]]
+
+
 @dataclass
 class Addon:
     version: str
-    files: dict[str, tuple[bytes, int]]
+    common: Files
+    languages: dict[str, Files]
     github: GitHubConfig | None = None
+
+    def files(self, chosen: list[str] | None = None) -> Files:
+        """The common files and those of the chosen languages, or of all."""
+        found = dict(self.common)
+        for language in self.languages if chosen is None else chosen:
+            found.update(self.languages[language])
+        return found
 
 
 @dataclass
@@ -174,9 +188,8 @@ def github_config(data: Any) -> GitHubConfig:
     )
 
 
-def payload(folder: Path) -> dict[str, tuple[bytes, int]]:
-    """The content and mode of each file an addon installs, by repo path."""
-    source = folder / TEMPLATE
+def payload(source: Path) -> Files:
+    """The content and mode of each file of a folder that mirrors the repo."""
     found: dict[str, tuple[bytes, int]] = {}
     for path in sorted(source.rglob("*")):
         relative = path.relative_to(source)
@@ -198,12 +211,20 @@ def load_addon(name: str) -> Addon | None:
         if not SEMVER.fullmatch(version):
             raise ValueError(version)
         github = github_config(data["github"]) if "github" in data else None
-        files = payload(folder)
-        if github and files:
-            raise ValueError("files and GitHub settings")
     except (ValueError, KeyError, TypeError, AttributeError) as error:
         raise Failure(f"The addon.json of {name} is not valid.") from error
-    return Addon(version, files, github)
+    common = payload(folder / TEMPLATE)
+    languages = {
+        source.name: payload(source)
+        for source in sorted((folder / LANGUAGES).glob("*"))
+        if source.is_dir()
+    }
+    paths = [path for files in (common, *languages.values()) for path in files]
+    if github and paths:
+        raise Failure(f"The addon {name} has both files and GitHub settings.")
+    if len(paths) != len(set(paths)):
+        raise Failure(f"The addon {name} ships the same path twice.")
+    return Addon(version, common, languages, github)
 
 
 def used_events(root: Path, entries: dict[str, Any]) -> set[str]:
@@ -212,7 +233,7 @@ def used_events(root: Path, entries: dict[str, Any]) -> set[str]:
     found = events_of(entries)
     for name in entries:
         addon = load_addon(name)
-        for path in addon.files if addon else {}:
+        for path in addon.files() if addon else {}:
             event = hook_event(path)
             if event and (root / path).is_file():
                 found.add(event)
@@ -1147,31 +1168,50 @@ def remove_github(
     return 0
 
 
-def install(root: Path, name: str, answers: Answers) -> int:
+def chosen_languages(
+    name: str, addon: Addon, entry: dict[str, Any], chosen: set[str]
+) -> list[str]:
+    """Those already installed plus those chosen now: none is ever taken out."""
+    if chosen and not addon.languages:
+        raise Failure(f"The addon {name} has no languages to choose.")
+    unknown = sorted(chosen - set(addon.languages))
+    if unknown:
+        raise Failure(f"The addon {name} does not support {', '.join(unknown)}.")
+    installed = cast("list[str]", entry.get("languages", []))
+    return sorted((chosen | set(installed)) & set(addon.languages))
+
+
+def install(root: Path, name: str, answers: Answers, chosen: set[str]) -> int:
     addon = load_addon(name)
     if not addon:
         raise Failure(f"There is no addon named {name}.")
+    entry: dict[str, Any] = entries_of(read_manifest(root)).get(name, {})
+    languages = chosen_languages(name, addon, entry, chosen)
+    if addon.languages and not languages:
+        return ask(Plan(questions=[f"language {each}" for each in addon.languages]))
+    shipped = addon.files(languages)
     if addon.github:
         return install_github(root, name, addon.version, addon.github)
     manifest = read_manifest(root)
     entries = entries_of(manifest)
     had_hooks = bool(used_events(root, entries))
-    old = cast("dict[str, str]", entries.get(name, {}).get("files", {}))
+    old = cast("dict[str, str]", entry.get("files", {}))
     plan = Plan()
     files: dict[str, str] = {}
     # Dropped files go first: a new file can take the place of their folder.
     for path, recorded in old.items():
-        if path not in addon.files:
+        if path not in shipped:
             if not plan_delete(plan, root, path, recorded, answers):
                 files[path] = recorded
-    for path, new in addon.files.items():
+    for path, new in shipped.items():
         recorded = plan_write(plan, root, path, new, old.get(path), answers)
         if recorded:
             files[path] = recorded
-    entries[name] = {"version": addon.version, "files": files}
+    chosen_entry = {"languages": languages} if languages else {}
+    entries[name] = {"version": addon.version, **chosen_entry, "files": files}
     events = used_events(root, entries)
-    if any(hook_event(path) for path in addon.files):
-        events |= {e for e in map(hook_event, addon.files) if e}
+    if any(hook_event(path) for path in shipped):
+        events |= {e for e in map(hook_event, shipped) if e}
         if not (is_active(root) and has_dispatchers(root)):
             plan.activate = True
             setting = hooks_setting(root)
@@ -1198,7 +1238,7 @@ def remove(root: Path, name: str, answers: Answers, confirmed: bool) -> int:
         # Deduced from what the addon ships and the repo holds.
         files = {
             path: sri(data)
-            for path, (data, _) in (addon.files if addon else {}).items()
+            for path, (data, _) in (addon.files() if addon else {}).items()
             if (root / path).is_file()
         }
         if not files:
@@ -1243,6 +1283,7 @@ def main(argv: list[str] | None = None) -> int:
     flags = ("--overwrite", "--delete", "--keep", "--join", "--replace", "--restore")
     for flag in flags:
         parser.add_argument(flag, action="append", default=[])
+    parser.add_argument("--language", action="append", default=[])
     parser.add_argument("--yes", action="store_true")
     args = parser.parse_args(argv)
     name = str(args.name)
@@ -1261,7 +1302,8 @@ def main(argv: list[str] | None = None) -> int:
         if not top or Path(top).resolve() != root:
             raise Failure("Run from the root of a Git repo.")
         if args.command == "install":
-            return install(root, name, answers)
+            chosen = set(cast("list[str]", args.language))
+            return install(root, name, answers, chosen)
         return remove(root, name, answers, cast("bool", args.yes))
     except (Failure, OSError) as error:
         print(error, file=sys.stderr)

@@ -697,12 +697,13 @@ def base_commit(folder: Path) -> str:
 
 
 def committed_files(folder: Path, commit: str) -> dict[str, tuple[bool, str]]:
-    listed = git(folder, "ls-tree", "-r", "-z", commit, "--", "template")
+    shipped = ("template", "languages")
+    listed = git(folder, "ls-tree", "-r", "-z", commit, "--", *shipped)
     found: dict[str, tuple[bool, str]] = {}
     for line in filter(None, listed.split("\0")):
         info, name = line.split("\t", 1)
         mode, _, blob = info.split()
-        found[name.removeprefix("template/")] = (mode == "100755", blob)
+        found[name] = (mode == "100755", blob)
     return found
 
 
@@ -733,10 +734,11 @@ def unbumped(skill: Path) -> list[str] | None:
         if previous.returncode:
             continue
         now: dict[str, tuple[bool, str]] = {}
-        for name in payload(folder):
-            source = folder / "template" / name
-            executable = bool(source.stat().st_mode & stat.S_IXUSR)
-            now[name] = (executable, git(folder, "hash-object", f"template/{name}"))
+        for source in (folder / "template", *sorted(folder.glob("languages/*"))):
+            for file in payload(source):
+                name = (source.relative_to(folder) / file).as_posix()
+                executable = bool((folder / name).stat().st_mode & stat.S_IXUSR)
+                now[name] = (executable, git(folder, "hash-object", name))
         higher = semver(manifest.read_text()) > semver(previous.stdout)
         settings = [
             json.loads(text).get("github")
@@ -801,6 +803,12 @@ class VersionTest(Case):
         self.commit_all(source)
         git(source, "checkout", "-q", "feature")
         self.assertEqual(unbumped(source), [])
+
+    def test_flags_a_language_file_changed_without_a_bump(self) -> None:
+        source = self.branch()
+        put(source / "addons" / "demo" / "languages" / "go" / "new", "new\n")
+        self.commit_all(source)
+        self.assertEqual(unbumped(source), ["demo"])
 
     def test_the_instructions_need_no_bump(self) -> None:
         source = self.branch()

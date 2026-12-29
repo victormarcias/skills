@@ -41,6 +41,7 @@ run again with every answer.
 
 | Line                  | What to ask                        | Answer flag                       |
 | --------------------- | ---------------------------------- | --------------------------------- |
+| `language <name>`     | which ones, several allowed        | `--language <name>`, once each    |
 | `modified <path>`     | show the diff: overwrite or keep   | `--overwrite` or `--keep`         |
 | `existing <path>`     | show the diff and the warning      | `--overwrite` or `--keep`         |
 | `modified` on remove  | delete or keep                     | `--delete` or `--keep`            |
@@ -75,16 +76,22 @@ remove. Leave the changes uncommitted.
 addons/<name>/
 ├── addon.json   # {"version": "1.0.0"}
 ├── ADDON.md     # instructions for the agent
-└── template/    # mirrors the root of the target repo
+├── template/    # mirrors the root of the target repo
+└── languages/   # optional: one folder per language, each like template/
 ```
+
+- An addon with `languages/` installs `template/`, which is common to all, and
+  the folders of the chosen languages, passed as `--language <name>`. A path
+  ships in one folder only. A later install adds the languages passed to the
+  ones already installed, and updates them all; only `remove` takes one out.
 
 - An addon either writes files, from `template/`, or changes settings of the
   repo on GitHub, declared in the `github` key of `addon.json`: the `base`
   branch, the `branch` that becomes the default, the merge `settings` and the
   `ruleset`.
 
-- Everything under `template/` is copied to the same path in the repo. A file
-  that starts with `#!` is made executable.
+- Everything under `template/` and each chosen language folder is copied to the
+  same path in the repo. A file that starts with `#!` is made executable.
 - Its scripts and their config go together in `scripts/<name>/`. Only what Git,
   GitHub or another tool needs in a fixed place goes elsewhere.
 - It generates temporary files only in `scripts/<name>/`, and ships a
@@ -97,13 +104,14 @@ addons/<name>/
   references to it. An addon does one thing and needs no other addon or skill.
 - `version` is SemVer: patch fixes something; minor adds something without
   breaking the project; major can stop the project or asks it to do something.
-  It goes up once per pull request, and only when `template/` or the `github`
-  key changes.
+  It goes up once per pull request, and only when `template/`, `languages/` or
+  the `github` key changes.
 
 ## What the repo keeps
 
-`addons.json`, at the root, records each addon's version and the hash of every
-file it wrote. For an addon that changes GitHub, it records the settings from
-before the first install and as the last install left them.
+`addons.json`, at the root, records each addon's version, its installed
+languages and the hash of every file it wrote. For an addon that changes
+GitHub, it records the settings from before the first install and as the last
+install left them.
 `.githooks/README.md` says how to turn the hooks on in a clone.
 The script fails on a path that leaves the repo or goes through a symlink.
