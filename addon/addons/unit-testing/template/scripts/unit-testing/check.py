@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""The checks of the unit tests, for the Git hooks and by hand.
+"""The checks of the unit tests, for the commit hook, GitHub and by hand.
 
 Usage: check.py commit      lints the staged test files
-       check.py push        tests and coverage of the commits of a pre-push
        check.py coverage    tests and coverage of the working tree
        check.py floor       stores the coverage of each runner as its minimum,
                             for the runners that have none
@@ -37,16 +36,11 @@ Coverage = dict[str, Optional[float]]
 
 
 class Failure(Exception):
-    """Why the commit or the push is blocked."""
+    """Why the check fails."""
 
 
-def git(*args: str, env: dict[str, str] | None = None) -> str:
-    result = subprocess.run(
-        ["git", *args],
-        capture_output=True,
-        text=True,
-        env={**os.environ, **(env or {})},
-    )
+def git(*args: str) -> str:
+    result = subprocess.run(["git", *args], capture_output=True, text=True)
     if result.returncode:
         raise Failure(f"git {' '.join(args)}: {result.stderr.strip()}")
     return result.stdout
@@ -82,9 +76,8 @@ def workspace(root: Path) -> Generator[Path]:
             cache.rmdir()
 
 
-def checkout(target: Path, index: Path | None = None) -> None:
-    env = {"GIT_INDEX_FILE": str(index)} if index else {}
-    git("checkout-index", "-a", f"--prefix={target}/", env=env)
+def checkout(target: Path) -> None:
+    git("checkout-index", "-a", f"--prefix={target}/")
 
 
 def copy_working_tree(root: Path, target: Path) -> None:
@@ -425,41 +418,12 @@ def judge(found: Coverage, minimum: dict[str, int]) -> None:
 # Commands
 
 
-def outgoing() -> list[str]:
-    """The commits of the lines Git gives to a pre-push."""
-    found: list[str] = []
-    for line in sys.stdin.read().splitlines():
-        parts = line.split()
-        if len(parts) < 2 or not parts[1].strip("0"):
-            continue
-        commit = git("rev-parse", f"{parts[1]}^{{commit}}").strip()
-        if commit not in found:
-            found.append(commit)
-    return found
-
-
-def push(root: Path) -> None:
-    commits = outgoing()
-    leave_the_repo()
-    # Git commands run by the tests stop here, before reaching this repo.
-    os.environ["GIT_CEILING_DIRECTORIES"] = str(root / HERE / ".cache")
-    for commit in commits:
-        with workspace(root) as work:
-            copy, index = work / "commit", work / "index"
-            git("read-tree", commit, env={"GIT_INDEX_FILE": str(index)})
-            copy.mkdir()
-            checkout(copy, index)
-            try:
-                judge(measure(root, copy, runners(copy)), floors(copy))
-            except Failure as error:
-                raise Failure(f"Push blocked: {error}") from error
-
-
 def on_working_tree(root: Path, store: bool) -> None:
     with workspace(root) as work:
         copy = work / "tree"
         copy_working_tree(root, copy)
         leave_the_repo()
+        # Git commands run by the tests stop here, before reaching this repo.
         os.environ["GIT_CEILING_DIRECTORIES"] = str(root / HERE / ".cache")
         stored = floors(root)
         names = runners(copy)
@@ -477,7 +441,7 @@ def on_working_tree(root: Path, store: bool) -> None:
 
 def main() -> int:
     command = sys.argv[1] if len(sys.argv) == 2 else ""
-    if command not in ("commit", "push", "coverage", "floor"):
+    if command not in ("commit", "coverage", "floor"):
         print(__doc__, file=sys.stderr)
         return 2
     try:
@@ -485,8 +449,6 @@ def main() -> int:
         os.chdir(root)
         if command == "commit":
             lint_commit(root)
-        elif command == "push":
-            push(root)
         else:
             on_working_tree(root, store=command == "floor")
     except Failure as error:

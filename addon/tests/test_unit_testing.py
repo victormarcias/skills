@@ -7,6 +7,7 @@ the network.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -22,6 +23,7 @@ OWN = "scripts/unit-testing"
 FLOOR = f"{OWN}/coverage-floor.json"
 PRE_COMMIT = ".githooks/pre-commit.d/unit-testing"
 PRE_PUSH = ".githooks/pre-push.d/unit-testing"
+WORKFLOW = ".github/workflows/unit-testing.yml"
 NPM = {
     "private": True,
     "devDependencies": {
@@ -276,45 +278,42 @@ class CommitTest(AddonCase):
         self.save()
 
 
-class PushTest(AddonCase):
-    def test_blocks_a_failing_test(self) -> None:
+class CoverageTest(AddonCase):
+    def test_fails_with_a_failing_test(self) -> None:
         for name in PROJECTS:
             with self.subTest(runner=name):
                 project = self.project(name)
                 self.install()
                 put(self.repo / project.test, project.failing)
                 self.save()
-                # The pushed commit counts, not the working tree
+                # No local hook runs the tests
+                self.assertNotIn("coverage", self.push())
+                output = self.check("coverage", code=1)
+                self.assertIn(f"the {name} tests fail.", output)
                 put(self.repo / project.test, project.passing)
-                output = self.push(code=1)
-                self.assertIn(f"Push blocked: the {name} tests fail.", output)
-                self.save()
-                self.assertIn(f"{name} coverage:", self.push())
+                self.assertIn(f"{name} coverage:", self.check("coverage"))
                 self.assertFalse((self.repo / OWN / ".cache").exists())
                 self.restart()
 
-    def test_blocks_coverage_below_the_minimum(self) -> None:
+    def test_fails_with_coverage_below_the_minimum(self) -> None:
         minimums = {"vitest": 33, "pytest": 66, "unittest": 66}
         for name, minimum in minimums.items():
             with self.subTest(runner=name):
                 project = self.project(name)
                 self.install()
                 self.assertEqual(self.floor(), {name: minimum})
-                self.save()
-                self.assertIn(f"(minimum {minimum}%)", self.push())
+                self.assertIn(f"(minimum {minimum}%)", self.check("coverage"))
                 source = self.repo / project.source
                 before = source.read_text(encoding="utf-8")
                 put(source, before + project.untested)
-                self.save()
-                output = self.push(code=1)
+                output = self.check("coverage", code=1)
                 self.assertIn(f"the {name} coverage is below the minimum", output)
                 # Higher than the minimum passes too
                 put(source, before.split("\n\n")[0] + "\n")
-                self.save()
-                self.assertIn(f"{name} coverage: 100%", self.push())
+                self.assertIn(f"{name} coverage: 100%", self.check("coverage"))
                 self.restart()
 
-    def test_blocks_a_repo_without_tests(self) -> None:
+    def test_fails_without_tests(self) -> None:
         for name in ("vitest", "pytest"):
             with self.subTest(runner=name):
                 project = self.project(name)
@@ -322,16 +321,14 @@ class PushTest(AddonCase):
                 self.save()
                 self.install()
                 self.assertEqual(self.floor(), {name: 0})
-                self.save()
-                output = self.push(code=1)
-                self.assertIn("Push blocked: the repo has no tests.", output)
+                output = self.check("coverage", code=1)
+                self.assertIn("the repo has no tests.", output)
                 self.restart()
         # Without tests, nothing tells that a repo uses unittest
         put(self.repo / "app.py", PY_SOURCE)
         self.install()
         self.assertEqual(self.floor(), {})
-        self.save()
-        self.assertIn("the repo has no tests", self.push(code=1))
+        self.assertIn("the repo has no tests", self.check("coverage", code=1))
 
     def test_runs_every_runner_it_finds(self) -> None:
         self.project("vitest")
@@ -339,8 +336,7 @@ class PushTest(AddonCase):
         put(self.repo / "tests" / "test_loose.py", pytest_test("assert add(1, 1)"))
         self.install()
         self.assertEqual(set(self.floor()), {"vitest", "pytest", "unittest"})
-        self.save()
-        output = self.push()
+        output = self.check("coverage")
         for name in PROJECTS:
             self.assertIn(f"{name} coverage:", output)
 
@@ -369,10 +365,13 @@ class InstallTest(AddonCase):
         }
         self.assertEqual(set(entry["files"]), shipped)
         self.assertIn(PRE_COMMIT, shipped)
-        self.assertIn(PRE_PUSH, shipped)
+        self.assertIn(WORKFLOW, shipped)
+        self.assertNotIn(PRE_PUSH, shipped)
         self.assertIn(f"{OWN}/testing-rules.md", shipped)
         for name in shipped:
-            self.assertTrue(name.startswith((f"{OWN}/", ".githooks/")), name)
+            self.assertTrue(
+                name.startswith((f"{OWN}/", ".githooks/", ".github/")), name
+            )
             text = (self.repo / name).read_text(encoding="utf-8")
             for absent in (str(ROOT), "/Users/", "/home/", "/opt/", "/addon"):
                 self.assertNotIn(absent, text, name)
@@ -389,6 +388,36 @@ class InstallTest(AddonCase):
         self.install()
         put(self.repo / "app.py", PY_SOURCE)
         self.assertEqual(self.state(), once)
+
+    def test_an_update_drops_the_push_hook(self) -> None:
+        shipped = self.skill / "addons" / "unit-testing" / "template"
+        put(shipped / PRE_PUSH, hook("old-push"))
+        self.project("pytest")
+        self.install()
+        self.assertTrue((self.repo / PRE_PUSH).is_file())
+        (shipped / PRE_PUSH).unlink()
+        self.install()
+        self.assertFalse((self.repo / PRE_PUSH).exists())
+        self.save()
+        self.push()
+        self.assertNotIn("old-push", self.ran())
+
+    def test_the_workflow_runs_the_scripts_it_ships(self) -> None:
+        self.addon("install", "unit-testing")
+        text = (self.repo / WORKFLOW).read_text(encoding="utf-8")
+        self.assertIn("\n  pull_request:\n", text)
+        self.assertIn("\n  push:\n    branches: [main, develop]\n", text)
+        steps = [
+            line.split("run: ")[1] for line in text.splitlines() if "- run: " in line
+        ]
+        self.assertEqual(
+            steps,
+            [
+                f"{OWN}/dependencies.sh",
+                f"python3 -I -B {OWN}/check.py coverage",
+            ],
+        )
+        self.assertTrue(os.access(self.repo / OWN / "dependencies.sh", os.X_OK))
 
     def test_stores_no_minimum_when_the_tests_fail(self) -> None:
         self.project("unittest", PROJECTS["unittest"].failing)
@@ -414,6 +443,55 @@ class InstallTest(AddonCase):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         row = next(x for x in readme.splitlines() if x.startswith("| [addon]"))
         self.assertIn("`unit-testing`", row)
+
+
+class DependenciesTest(AddonCase):
+    """The commands that install the dependencies, with fake tools."""
+
+    def commands(self, files: dict[str, str]) -> list[str]:
+        folder = self.tmp / "project"
+        shutil.rmtree(folder, ignore_errors=True)
+        script = ADDON / "template" / OWN / "dependencies.sh"
+        put(folder / OWN / script.name, script.read_text(encoding="utf-8"), 0o755)
+        for name, text in files.items():
+            put(folder / name, text)
+        log, tools = self.tmp / "log", self.tmp / "tools"
+        put(log, "")
+        for tool in ("npm", "uv"):
+            fake = f'#!/bin/sh\necho "{tool} $*" >>"{log}"\n'
+            fake += '[ "$1" != venv ] || mkdir .venv\n'
+            put(tools / tool, fake, 0o755)
+        path = f"{tools}{os.pathsep}{os.environ['PATH']}"
+        result = run(folder, "env", f"PATH={path}", str(folder / OWN / script.name))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return log.read_text(encoding="utf-8").splitlines()
+
+    def test_uses_what_the_project_has(self) -> None:
+        project = "[project]\nname = 'a'\n"
+        sync = "--all-extras --all-groups"
+        cases: list[tuple[dict[str, str], list[str]]] = [
+            ({}, []),
+            ({"package.json": "{}"}, ["npm install"]),
+            ({"package.json": "{}", "package-lock.json": "{}"}, ["npm ci"]),
+            (
+                {"pyproject.toml": project, "uv.lock": "", "requirements.txt": ""},
+                [f"uv sync --locked {sync}"],
+            ),
+            ({"pyproject.toml": project}, [f"uv sync {sync}"]),
+            # Settings only: there is no project to install
+            ({"pyproject.toml": "[tool.ruff]\n"}, []),
+            (
+                {"requirements.txt": "", "requirements-dev.txt": ""},
+                [
+                    "uv venv",
+                    "uv pip install -r requirements-dev.txt",
+                    "uv pip install -r requirements.txt",
+                ],
+            ),
+        ]
+        for files, expected in cases:
+            with self.subTest(files=sorted(files)):
+                self.assertEqual(self.commands(files), expected)
 
 
 class RemoveTest(AddonCase):
