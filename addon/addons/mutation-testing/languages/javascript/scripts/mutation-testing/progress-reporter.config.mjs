@@ -1,10 +1,10 @@
-// Stryker reporter that keeps the progress of the run in
-// ~/.cache/mutation-progress.json, for a viewer outside the run.
-import { mkdirSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+// Stryker reporter that keeps the progress of the run in progress.json, next to
+// this file, for a viewer outside the run.
+import { writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const FILE = join(homedir(), ".cache", "mutation-progress.json");
+const FILE = join(dirname(fileURLToPath(import.meta.url)), "progress.json");
 
 class ProgressFileReporter {
   #names = new Map();
@@ -63,7 +63,6 @@ class ProgressFileReporter {
   #write() {
     this.#state.updatedAt = Date.now();
     try {
-      mkdirSync(dirname(FILE), { recursive: true });
       writeFileSync(FILE, JSON.stringify(this.#state));
     } catch {
       return;
