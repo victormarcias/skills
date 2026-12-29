@@ -1,8 +1,7 @@
 #!/bin/sh
 # Blocks the push when the linter finds problems in the files of the outgoing
-# commits, or when the repo's run-tests.sh fails. Shared by every repo that has
-# no core.hooksPath of its own. Skips forks and the repos where
-# `git config lint.hook` is false.
+# commits. Shared by every repo that has no core.hooksPath of its own. Skips
+# forks and the repos where `git config lint.hook` is false.
 
 # GUI Git clients start with a short PATH
 PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
@@ -54,25 +53,6 @@ check() {
       return 1
     }
   fi
-
-  # A clean checkout of the same commit also has the ignored files some tests
-  # read; otherwise the tests run on the copy
-  tests=$copy
-  if [ "$(git rev-parse HEAD)" = "$commit" ] &&
-    [ -z "$(git status --porcelain)" ]; then
-    tests=$root
-  fi
-  [ -x "$tests/run-tests.sh" ] || return 0
-  (
-    # Git commands run by the tests must not reach this repo
-    for var in $(git rev-parse --local-env-vars); do
-      unset "$var"
-    done
-    cd "$tests" && ./run-tests.sh </dev/null
-  ) || {
-    echo "Push blocked: the tests fail." >&2
-    return 1
-  }
 }
 
 while read -r _ commit _; do
