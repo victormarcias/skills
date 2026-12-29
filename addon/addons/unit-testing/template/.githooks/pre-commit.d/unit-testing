@@ -1,0 +1,4 @@
+#!/bin/sh
+# Lints the tests of the commit.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+exec python3 -I -B scripts/unit-testing/check.py commit
