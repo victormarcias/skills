@@ -329,6 +329,10 @@ class DetectTest(AddonCase):
             (["a.py", "eslint.config.mjs"], ["supported python"]),
             (["a.jsx", "b.py"], both),
             (["main.go", "README.md"], ["unsupported Go"]),
+            # Files the tools do not mutate do not make a language supported
+            (["types.d.ts", "types.d.mts", "a.py"], ["supported python"]),
+            (["a.test.ts", "b.spec.js", "tests/c.js", "__mocks__/d.js"], []),
+            (["test_a.py", "a_test.py", "tests/b.py", "conftest.py", "setup.py"], []),
         ]
         for files, expected in cases:
             with self.subTest(files=files):

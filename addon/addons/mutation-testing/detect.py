@@ -35,6 +35,16 @@ UNSUPPORTED = {
     "Shell": (".sh", ".bash"),
     "Swift": (".swift",),
 }
+# The tests and type declarations of a supported language, which its tool does not
+# mutate.
+NOT_MUTATED = {
+    "javascript": re.compile(
+        r"(^|/)(tests?|__tests__|__mocks__)/|\.(test|spec)\.|\.d\.[cm]?ts$"
+    ),
+    "python": re.compile(
+        r"(^|/)(tests?/|test[^/]*\.py$|[^/]*_test\.py$|conftest\.py$|setup\.py$)"
+    ),
+}
 # Settings of tools and hidden files say nothing about the language of the repo.
 SKIPPED = re.compile(r"(^|/)\.|\.config\.|(^|/)(node_modules|venv)/")
 
@@ -60,14 +70,19 @@ def main() -> int:
         print(listed.stderr.strip(), file=sys.stderr)
         return 1
     skipped = addon_folders()
-    suffixes = {
-        PurePosixPath(name).suffix
+    names = [
+        name
         for name in listed.stdout.split("\0")
         if name and not name.startswith(skipped) and not SKIPPED.search(name)
-    }
+    ]
     for kind, languages in (("supported", SUPPORTED), ("unsupported", UNSUPPORTED)):
         for language, extensions in languages.items():
-            if suffixes & set(extensions):
+            excluded = NOT_MUTATED.get(language)
+            if any(
+                PurePosixPath(name).suffix in extensions
+                and not (excluded and excluded.search(name))
+                for name in names
+            ):
                 print(f"{kind} {language}")
     return 0
 
