@@ -38,7 +38,7 @@ Check these in order:
 1. There must be a `github.com` remote, `gh auth status` must succeed and
    `git status --short` must be clean. Otherwise stop and say so.
 2. `git fetch origin --tags`. Without `origin/develop`, stop: the repo is not
-   set up for Gitflow, which `/install-gitflow` does.
+   set up for Gitflow, which `/addon install gitflow` does.
 3. Read the first `## [x.y.z]` heading of `CHANGELOG.md` on `origin/main`
    (`git show origin/main:CHANGELOG.md`). If that version has no tag, or its
    tag is not in `origin/develop`

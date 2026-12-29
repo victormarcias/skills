@@ -738,7 +738,12 @@ def unbumped(skill: Path) -> list[str] | None:
             executable = bool(source.stat().st_mode & stat.S_IXUSR)
             now[name] = (executable, git(folder, "hash-object", f"template/{name}"))
         higher = semver(manifest.read_text()) > semver(previous.stdout)
-        if now != committed_files(folder, base) and not higher:
+        settings = [
+            json.loads(text).get("github")
+            for text in (manifest.read_text(), previous.stdout)
+        ]
+        changed = now != committed_files(folder, base) or settings[0] != settings[1]
+        if changed and not higher:
             found.append(folder.name)
     return found
 

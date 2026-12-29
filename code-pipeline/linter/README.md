@@ -15,7 +15,7 @@ left alone.
   stages the result and blocks only on what it cannot fix. Changes that are not
   staged stay out of the commit. `git commit <path>` is only checked.
 - **On every push:** [pre-push](hooks/pre-push) checks the files of the outgoing
-  commits and runs the repo's `run-tests.sh`. A failure blocks the push.
+  commits. A failure blocks the push.
 
 The Git hooks cover every repo under `$PROJECTS_ROOT`. A repo with its own
 `core.hooksPath` uses only its own hooks, which have to call `lint --staged`. To
