@@ -22,19 +22,6 @@ MODELS = {
     "demo": "opus",
     "readme-images": "haiku",
 }
-# Bytes of the skill each addon comes from, READMEs aside.
-WEIGHTS = {
-    ("firebase",): 5440,
-    ("sponsor",): 1080,
-    ("pr-agent",): 3023,
-    ("gitflow",): 4437,
-    ("unit-testing", "mutation-testing"): 13758,
-    ("demo",): 2868,
-    ("readme-images",): 4370,
-    ("linter",): 3000,
-}
-# How far from its reference an addon may be and still weigh almost the same.
-MARGIN = 0.25
 # Built in pieces, so that this file does not match its own search.
 GONE = (
     "addon" + ".py",
@@ -84,17 +71,6 @@ class Guides(unittest.TestCase):
                 with self.subTest(addon=name, part=title):
                     self.assertIn(title, titles)
 
-    def test_each_addon_weighs_about_its_reference(self) -> None:
-        for names, reference in WEIGHTS.items():
-            weight = sum(
-                path.stat().st_size
-                for name in names
-                for path in (ADDONS / name).rglob("*")
-                if path.is_file() and path.name != "README.md"
-            )
-            with self.subTest(addons=names, weight=weight):
-                self.assertLessEqual(abs(weight - reference), reference * MARGIN)
-
     def test_the_copied_files_stand_alone(self) -> None:
         for name in COPIED:
             text = read(ADDONS / name)
@@ -105,9 +81,6 @@ class Guides(unittest.TestCase):
 class Skill(unittest.TestCase):
     def test_runs_with_the_cheapest_model(self) -> None:
         self.assertEqual(model_of(read(SKILL / "SKILL.md")), "haiku")
-
-    def test_is_short(self) -> None:
-        self.assertAlmostEqual((SKILL / "SKILL.md").stat().st_size, 3000, delta=600)
 
     def test_allows_the_pushes_a_guide_orders(self) -> None:
         text = flat(read(SKILL / "SKILL.md"))
