@@ -122,7 +122,7 @@
 
   <!-- deploy -->
   <rect class="deploy" x="915" y="80" width="170" height="54" rx="8"/>
-  <text class="name n-deploy" x="1000" y="102" text-anchor="middle">install-firebase</text>
+  <text class="name n-deploy" x="1000" y="102" text-anchor="middle">addon firebase</text>
   <text class="desc" x="1000" y="120" text-anchor="middle">project, secrets, deploy</text>
   <path class="arrow dashed" d="M1000,134 L1000,170" marker-end="url(#arrow)"/>
   <rect class="ext" x="915" y="170" width="170" height="44" rx="8"/>

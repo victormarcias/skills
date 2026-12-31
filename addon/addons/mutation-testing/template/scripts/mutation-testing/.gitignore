@@ -1,5 +1,0 @@
-# Temporary files of the runs
-.tmp/
-__pycache__/
-progress.json
-report-javascript.json

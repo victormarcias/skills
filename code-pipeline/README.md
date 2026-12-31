@@ -12,7 +12,7 @@ Hooks are quick, and what is heavy runs on the pull request or by hand.
 | Checks  | pre-commit, pull request and by hand | [linter](linter/), [addon mutation-testing](../addon/), [addon pr-agent](../addon/), [second-opinion](second-opinion/) |
 | Commit  | local                                | [addon gitflow](../addon/), [commit](commit/)                                                                          |
 | Release | `main`                               | [release](release/)                                                                                                    |
-| Deploy  | hosting                              | [install-firebase](install-firebase/)                                                                                  |
+| Deploy  | hosting                              | [addon firebase](../addon/)                                                                                            |
 
 ## Checks
 
