@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 
-# Script that deletes the local branches of one git repo whose upstream was
-# deleted on the remote.
+# Script that deletes the local branches of one git repo whose pull request was
+# merged. Branches with commits outside a merged pull request are kept.
+# It needs the GitHub CLI (gh), signed in.
 # author: @victormarcias
 #
 # Usage: prune-stale-branches.sh [-n] [-y] <repo>
@@ -15,13 +16,34 @@ PROTECTED_BRANCHES='main|master|develop'
 DRY_RUN=false
 ASSUME_YES=false
 
-function goneBranches {
-    # A branch is 'gone' when its upstream was deleted in origin (usually
-    # because the PR was merged). for-each-ref is stable, unlike parsing
-    # `git branch -vv`, and it doesn't depend on the remote being 'origin'.
-    git for-each-ref --format='%(refname:short)|%(upstream:track)' refs/heads \
-        | awk -F'|' '$2 == "[gone]" {print $1}' \
+function localBranches {
+    git for-each-ref --format='%(refname:short)' refs/heads \
         | grep -Ev "^($PROTECTED_BRANCHES)$"
+}
+
+function mergedPulls {
+    # One line per merged PR: number, head commit and branch. The origin is
+    # explicit because gh looks at the parent repo when it runs in a fork.
+    gh pr list -R "$(git remote get-url origin)" --state merged --limit 1000 \
+        --json number,headRefOid,headRefName \
+        --jq '.[] | "\(.number) \(.headRefOid) \(.headRefName)"' 2> /dev/null
+}
+
+function isMerged {
+    # Squash merges are never "merged" for git, so the branch is compared with
+    # the head commit of its PR: it is merged when it adds no commit to it.
+    local branch=$1 pulls=$2 number oid name
+    while read -r number oid name
+    do
+        [ "$name" = "$branch" ] || continue
+        # GitHub keeps the head of a PR after its branch is deleted
+        git cat-file -e "$oid" 2> /dev/null \
+            || git fetch origin "refs/pull/$number/head" > /dev/null 2>&1 \
+            || continue
+        git merge-base --is-ancestor "refs/heads/$branch" "$oid" \
+            2> /dev/null && return 0
+    done <<< "$pulls"
+    return 1
 }
 
 function pruneLocalBranches {
@@ -32,17 +54,37 @@ function pruneLocalBranches {
         return
     fi
 
-    local current branches answer branch
+    local current candidates pulls branches answer branch
     current=$(git symbolic-ref --short -q HEAD)
-    branches=$(goneBranches)
-
-    # The checked out branch can't be deleted
-    if [ -n "$current" ] && grep -qx -- "$current" <<< "$branches"
+    candidates=$(localBranches)
+    if [ -z "$candidates" ]
     then
-        printf '⏭️ - Keeping checked out branch \033[1;33m%s\033[0m.\n' \
-            "$current"
-        branches=$(grep -vx -- "$current" <<< "$branches")
+        printf '✅ - Nothing to prune.\n'
+        return
     fi
+
+    if ! pulls=$(mergedPulls)
+    then
+        printf '⚠️ - Could not read the pull requests, skipping.\n'
+        return
+    fi
+
+    branches=''
+    while IFS= read -r branch
+    do
+        if ! isMerged "$branch" "$pulls"
+        then
+            printf '⏭️ - Keeping \033[1;33m%s\033[0m: not merged.\n' "$branch"
+        elif [ "$branch" = "$current" ]
+        then
+            # The checked out branch can't be deleted
+            printf '⏭️ - Keeping \033[1;33m%s\033[0m: checked out.\n' \
+                "$branch"
+        else
+            branches+="$branch"$'\n'
+        fi
+    done <<< "$candidates"
+    branches=${branches%$'\n'}
 
     if [ -z "$branches" ]
     then
@@ -50,9 +92,6 @@ function pruneLocalBranches {
         return
     fi
 
-    # `git branch -D` is needed because squash merges are never "merged" for
-    # git, but it also means a branch deleted in origin WITHOUT being merged
-    # loses its local commits. That's why we show the list first.
     printf '%s\n' "$branches" | sed 's/^/   - /'
     $DRY_RUN && return
 
@@ -67,6 +106,7 @@ function pruneLocalBranches {
     while IFS= read -r branch
     do
         printf '🔥 - '
+        # -D because git doesn't see squash merges
         git branch -D "$branch"
     done <<< "$branches"
 }

@@ -1,6 +1,6 @@
 ---
 name: prune-stale-branches
-description: Delete the local git branches whose upstream was deleted on the remote, in the current repo, or in every repo under PROJECTS_ROOT with the all parameter. Use when the user runs /prune-stale-branches or asks to clean up gone or merged local branches.
+description: Delete the local git branches whose pull request was merged, in the current repo, or in every repo under PROJECTS_ROOT with the all parameter. Use when the user runs /prune-stale-branches or asks to clean up gone or merged local branches.
 model: haiku
 metadata:
   author: Victor Marcias
@@ -16,8 +16,9 @@ With `all` and `$PROJECTS_ROOT` empty, stop and ask the user to export it in
 `~/.zshenv` as the folder that holds the repos.
 
 For each repo in scope, run `prune-stale-branches.sh -y <repo>` (next to
-this file). It deletes the local branches whose upstream was deleted on the
-remote, without asking.
+this file). It deletes the local branches whose pull request was merged, without
+asking, and keeps the ones with commits that the pull request lacks. It needs
+`gh` signed in.
 
 ## Report
 
