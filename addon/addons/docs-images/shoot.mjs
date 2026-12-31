@@ -1,4 +1,4 @@
-// Takes screenshots of a running or static demo through headless Chrome:
+// Takes screenshots of a running app or a static page with headless Chrome:
 //   node shoot.mjs <out dir> <width>x<height> <name>=<url> [<name>=<url>...]
 // Set CHROME to the browser binary when it is not the macOS default.
 import { spawn } from "node:child_process";
@@ -11,7 +11,7 @@ const CHROME = process.env.CHROME
 const PORT = 9333;
 const [out, size, ...screens] = process.argv.slice(2);
 const [width, height] = size.split("x").map(Number);
-const profile = mkdtempSync(join(tmpdir(), "demo-shots-"));
+const profile = mkdtempSync(join(tmpdir(), "docs-images-"));
 mkdirSync(out, { recursive: true });
 
 const chrome = spawn(CHROME, [

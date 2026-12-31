@@ -23,7 +23,7 @@ or the name is missing, ask for it.
 | `mutation-testing` | mutation testing with a minimum score           |
 | `linter`           | format and lint on every commit                 |
 | `demo`             | a demo with mocked data for GitHub Pages        |
-| `readme-images`    | the screenshots of the README                   |
+| `docs-images`      | the screenshots of the README and the docs      |
 
 ## Run it
 

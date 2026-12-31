@@ -17,4 +17,5 @@ a confirmation. The changes stay uncommitted.
 - `mutation-testing`: mutation testing with a minimum score, run by hand.
 - `linter`: format and lint on every commit.
 - `demo`: a demo with mocked data, ready for GitHub Pages.
-- `readme-images`: the screenshots of the README, taken from the demo.
+- `docs-images`: the screenshots of the README and the docs, taken from the
+  running app with invented data.

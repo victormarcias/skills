@@ -20,7 +20,7 @@ MODELS = {
     "mutation-testing": "opus",
     "linter": "sonnet",
     "demo": "opus",
-    "readme-images": "haiku",
+    "docs-images": "sonnet",
 }
 # Built in pieces, so that this file does not match its own search.
 GONE = (
@@ -144,7 +144,11 @@ class Addons(unittest.TestCase):
                 "none on push",
             ),
             "demo": ("mocked data", "GitHub Pages"),
-            "readme-images": ("no `demo/`, say so and stop", "retakes them"),
+            "docs-images": (
+                "invented data only",
+                "never connect to the real services or data",
+                "retakes them",
+            ),
         }
         for name, expected in rules.items():
             text = flat(guide(name))
