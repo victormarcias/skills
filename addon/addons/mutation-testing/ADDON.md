@@ -31,8 +31,9 @@ or keep them) and when a file to be edited has uncommitted changes.
    and fails when a score is below its minimum. Use what the repo has for
    commands (an npm script, a Makefile), or a script in `scripts/`.
 5. The minimum of each language is its current score rounded down, stored
-   without asking. A minimum already stored stays. When a run fails, store
-   nothing for that language and report it.
+   without asking. A minimum already stored stays, unless it is 0. When a run
+   fails or its score is 0, store nothing for that language: fix the cause, as
+   the check says, or report it.
 
 The score is the killed and timed out mutants over the killed, timed out,
 survived and uncovered ones. No valid mutant is a failure, not a pass.
