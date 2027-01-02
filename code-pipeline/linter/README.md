@@ -3,8 +3,9 @@
 Hooks that format and lint every change, with nothing to run by hand. They share
 [lint.py](lint.py), which uses one standard tool per language: Ruff and Pyright
 (strict) for Python, ESLint for JS and TS, Prettier for Markdown, JSON, CSS,
-HTML and YAML, and ShellCheck for bash. A project's own config wins. Forks are
-left alone.
+HTML and YAML, and ShellCheck for bash. A script with its own dependency header
+is type-checked with those packages installed by uv. A project's own config
+wins. Forks are left alone.
 
 ## Hooks
 

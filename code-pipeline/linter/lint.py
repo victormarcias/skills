@@ -41,6 +41,8 @@ PRETTIER = {
 }
 LINE_WIDTH = 80
 MINIFIED = re.compile(r"\.min\.(js|mjs|css)$")
+# The header of a script that declares its own dependencies.
+SCRIPT_BLOCK = re.compile(r"^# /// script$", re.MULTILINE)
 LINK_DEFINITION = re.compile(r"\[[^\]]+\]: \S+$")
 # Zero width joiner and variation selectors.
 ZERO_WIDTH = "\u200d\ufe0e\ufe0f"
@@ -161,7 +163,12 @@ def run_pyright(path: str) -> str | None:
     pyright = runner("pyright")
     if not pyright:
         return "Pyright is missing: install it with `brew install pyright`."
-    venv = project_python(path)
+    if declares_dependencies(path) and shutil.which("uv"):
+        # Pyright runs in the environment that holds the script's packages
+        installed = ["uv", "run", "--no-project", "--with-requirements", path]
+        pyright, venv = [*installed, "--with", "pyright", "pyright"], []
+    else:
+        venv = project_python(path)
     if find_up(path, PYRIGHT_FILES, "[tool.pyright"):
         result = run(pyright + [*venv, path])
     else:
@@ -171,8 +178,13 @@ def run_pyright(path: str) -> str | None:
                 f.write(pyright_defaults(path))
             result = run(pyright + ["--project", config, *venv, path])
     if result.returncode:
-        return result.stdout.strip()
+        return (result.stdout or result.stderr).strip()
     return None
+
+
+def declares_dependencies(path: str) -> bool:
+    with open(path, encoding="utf-8") as f:
+        return SCRIPT_BLOCK.search(f.read()) is not None
 
 
 def project_python(path: str) -> list[str]:

@@ -159,6 +159,11 @@ class LintTest(unittest.TestCase):
         line = f"refs/heads/main {head} refs/heads/main {'0' * 40}\n"
         return self.run_in_repo(hook, "origin", "url", text=line)[0]
 
+    def test_a_script_is_checked_with_its_own_dependencies(self) -> None:
+        header = '# /// script\n# dependencies = ["pypdf"]\n# ///\n'
+        self.put("a.py", header + "from pypdf import PdfWriter\n\nPdfWriter()\n")
+        self.assertEqual(self.lint("--check", "a.py"), (0, ""))
+
     def test_a_push_skips_a_file_deleted_by_a_later_commit(self) -> None:
         (self.repo / "a.sh").write_text(BAD)
         self.commit()
